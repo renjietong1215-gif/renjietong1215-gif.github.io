@@ -1,0 +1,194 @@
+// A soft, jointed moon-charm kitten. Curved panels share the same pile at each seam.
+window.plushScene=(S,parent,hands)=>{
+  'use strict';
+  const {T,joint,local,clamp,smooth,windowed,mix,flat,surface,set,rotate,mesh,ball,gold}=S;
+  const {PI,sin,cos,sqrt,min,max,abs,exp}=Math;
+  const toy=joint(parent,'Lune'),body=joint(toy,'Moon kitten',-610,-460,0);
+  const neck=joint(body,'Soft neck',610,460,66),face=joint(neck,'Head',-610,-460,-66);
+  const img=new Image();
+  const tex=new T.Texture(img);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+  const ready=new Promise(resolve=>{img.onload=()=>{tex.needsUpdate=true;resolve()};img.onerror=resolve});
+  img.src=window.sakuraKitten;
+  // The rose reflected by her hair also colours the tips of the ivory pile.
+  // Keep the glass beads dark and only brighten their tiny reflected window.
+  const gleam={value:0},flush={value:0};
+  const pile=flat(0xffffff,{map:tex,alphaTest:.072,side:T.DoubleSide});
+  pile.alphaToCoverage=!!S.renderer.getContext().getContextAttributes()?.antialias;
+  pile.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,{gleam,flush});
+    shader.fragmentShader='uniform float gleam; uniform float flush;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec2 at=vec2(vMapUv.x,1.-vMapUv.y)*1254.;
+      vec3 pileColor=diffuseColor.rgb;
+      float value=dot(pileColor,vec3(.27,.63,.10));
+      float pearl=smoothstep(.31,.88,value);
+      vec3 ivory=mix(vec3(1.09,.963,1.),vec3(1.075,1.026,.98),pearl);
+      pileColor*=ivory;
+      vec2 q=at.x<627.?at-vec2(531.,326.):at-vec2(724.,310.);
+      float glint=exp(-dot(q+vec2(1.5,4.5),q+vec2(1.5,4.5))*.068);
+      pileColor+=vec3(1.,.912,.771)*glint*(.49+.64*gleam);
+      vec2 blush=(q-vec2(at.x<627.?-34.:34.,37.))/vec2(58.,25.);
+      float rose=exp(-dot(blush,blush));
+      pileColor=mix(pileColor,pileColor*vec3(1.17,.52,.68)+vec3(.09,.008,.012),rose*(.31+.31*flush));
+      vec2 charm=(at-vec2(736.,530.))/vec2(12.,19.);
+      pileColor+=vec3(1.,.66,.25)*.58*gleam*exp(-dot(charm,charm));
+      diffuseColor.rgb=pileColor;
+    `);
+  };
+  S.receiver(pile);
+  const lens=(x,y,rx,ry)=>exp(-x*x/(rx*rx)-y*y/(ry*ry));
+  const sections=(rows,y)=>{
+    let n=0;while(n<rows.length-2&&y>rows[n+1][0])n++;
+    const a=rows[n],b=rows[n+1],f=clamp((y-a[0])/(b[0]-a[0]));
+    return a.map((v,j)=>mix(v,b[j],f));
+  };
+  function panel(part,name,rows,m,n,modify){
+    return surface(part,name,m,n,(u,v)=>{
+      const y=mix(rows[0][0],rows.at(-1)[0],v);
+      const [,left,right,edge,crown]=sections(rows,y),s=sin(PI*(u-.5));
+      const x=mix(left,right,.5+.5*s),z=mix(edge,crown,sqrt(max(0,1-s*s)));
+      const [rise,U,V]=modify?.(x,y,s,z)||[z,x,y];
+      return [x,y,rise,U/1254,V/1254];
+    },pile);
+  }
+  const cheeks=[
+    [0,288,920,2,16],[65,280,930,0,74],[148,268,927,3,148],[221,254,948,12,184],
+    [326,250,950,22,209],[407,284,927,20,186],[450,323,857,32,151],[477,420,784,35,124],[496,538,678,37,89]
+  ];
+  function plushSurface(x,y){
+    const [,l,r,e,c]=sections(cheeks,y),d=clamp((2*x-l-r)/(r-l),-1,1);
+    const z=mix(e,c,sqrt(1-d*d));
+    const pad=26*lens(abs(x-632)-42,y-385,66,56),nose=32*lens(x-632,y-344,31,21);
+    const ears=41*lens(abs(x-608)-215,y-113,68,87);
+    return z+pad+nose+ears;
+  }
+  const fluff=panel(face,'Forehead, muzzle and ears',cheeks,71,60,(x,y)=>[plushSurface(x,y),x,y]);
+  const vertex=fluff.geometry.attributes.position,rest=vertex.array.slice();
+  function pressFur(x,y,f){
+    vertex.array.set(rest);
+    if(f>.003){
+      for(let i=0;i<vertex.count;i++){
+        const u=vertex.getX(i)-x,v=-vertex.getY(i)-y;
+        if(abs(u)>113||abs(v)>110)continue;
+        const patch=lens(u,v,48,40);
+        vertex.setZ(i,rest[3*i+2]-f*patch*14);
+        vertex.setY(i,rest[3*i+1]-f*patch*4.3);
+      }
+    }
+    vertex.needsUpdate=true;
+  }
+  panel(body,'Soft middle',[[414,474,731,-8,61],[511,407,803,-22,123],[689,343,853,-44,149],
+    [900,341,861,-34,132],[1015,371,824,-37,58],[1070,510,706,-41,-22]],36,35,(x,y,s,z)=>{
+      const lo=449+79*clamp((740-y)/277),hi=767-35*clamp((734-y)/234);
+      const u=x<lo?lo+(lo-x)*.42:x>hi?hi-(x-hi)*.47:x;
+      return [z,u,y];
+    });
+  panel(body,'Satin ribbon',[[449,659,808,129,144],[479,631,836,132,151],[562,645,847,124,150],[637,655,727,130,141]],23,18);
+  const charm=joint(body,'Moon charm',735,487,161);
+  panel(joint(charm,'Gold',-735,-487,-161),'Crescent',[[489,724,743,155,164],[518,718,752,156,169],[546,720,762,157,166]],15,12);
+  const arms=[];
+  for(let i=0;i<2;i++){
+    const x=i?746:472;
+    const jointArm=joint(body,'Paw '+i,x,502,72);arms.push(jointArm);
+    const part=joint(jointArm,'Velour',-x,-502,-72);
+    const rows=i?
+      [[453,682,764,15,72],[531,698,803,55,145],[670,728,870,68,158],[856,763,939,68,171],[933,794,952,86,166],[998,834,928,80,105]]:
+      [[444,437,539,24,69],[539,361,529,60,148],[688,289,486,71,153],[842,218,432,78,164],[927,204,396,79,158],[1001,282,347,86,116]];
+    panel(part,'Fuzzy arm',rows,26,34);
+    panel(body,'Dangling foot',i?
+      [[875,724,782,63,155],[936,661,855,100,195],[1028,638,985,93,213],[1140,647,1016,106,227],[1218,695,976,77,192],[1254,749,921,77,100]]:
+      [[874,398,474,62,145],[941,335,544,103,190],[1028,200,570,91,224],[1139,176,537,90,226],[1223,230,500,110,197],[1254,293,453,110,133]],34,30);
+  }
+  const tail=joint(body,'Tail tip',846,856,-91);
+  panel(joint(tail,'Tipped tail',-846,-856,91),'Plume',[[507,876,1011,-169,-65],[564,834,1063,-154,-21],[668,837,1125,-163,-13],[747,913,1125,-155,-40],[858,817,1092,-162,-41],[984,817,1018,-134,-80]],24,31);
+  const chin=[628,446,176],ears=[[371,195,151],[841,162,139]];
+  const follow=(a,key,dest,speed)=>{
+    const m=a.state;
+    return m[key]=mix(m[key]??dest,dest,1-exp(-a.dt*speed));
+  };
+  function pose(a){
+    const {t,active:z,state:m}=a;
+    const mouse=z==='ear-l'||z==='ear-r'||z==='chin';
+    const natural=windowed(t,4.1,5.02,7.2,8.12)+windowed(t,10.1,11.1,12.5,13.4);
+    const pinned=t<(m.until||0);
+    const target=pinned?m.lock:mouse?z:natural>.49?(t<9?'ear-l':'ear-r'):'chin';
+    const cheer=windowed(t,2.03,2.65,3.1,3.73)+windowed(t,8.17,8.58,9.12,9.63);
+    const wave=windowed(t-(m.wave??-50),0,.32,1.16,1.77);
+    m.waveAmt=wave;
+    const left=target==='ear-l',right=target==='ear-r';
+    m.upL=follow(a,'earLeft',left?1:0,4.9);
+    m.upR=follow(a,'earRight',right?1:0,4.9);
+    m.swap=follow(a,'swapHand',right?1:0,4.75);
+    const rhythm=.51+.49*sin(12.15*t+.65*sin(t*2.55));
+    m.stroke=rhythm;
+    m.squeeze=clamp(windowed(t,1.17,1.6,6.8,7.45)+windowed(t,7.47,8.05,13.7,14.45)+wave*.38);
+    return {look:-.18+.18*m.upR,down:.9-.7*wave,gazeX:-.27-.46*m.upL+.64*m.upR,
+      lean:.052+.025*sin(t*1.37),neck:.028,tilt:-.045-.046*cheer+.057*m.upR,
+      spine:-.015*sin(t*1.17),smile:.55+.41*cheer+.25*wave,squint:cheer*.97,brow:.28*wave};
+  }
+  function place(a,mark){
+    const {t,state:m}=a;
+    const {upL,upR,swap,stroke,squeeze,waveAmt:wave}=m;
+    const swing=sin(t*1.59);
+    gleam.value=.08+.46*Math.pow(max(0,cos(t*2.56)),8)+wave*.51;
+    flush.value=clamp(.12+.39*squeeze*(upL+upR)+.72*wave);
+    const w=windowed(t,1.3,2.32,3.24,4.01)+windowed(t,7.85,8.82,9.63,10.19);
+    const height=791-23*w+7*sin(t*1.5)-8*stroke*squeeze;
+    set(toy,693+16*swing,height,529);
+    toy.scale.setScalar(.486);
+    rotate(toy,.035*sin(t*2.1),.044*swing,.044*swing+.046);
+    neck.rotation.set(-.042-.028*stroke*squeeze,.057*swing,-.023+.069*upL-.075*upR-.043*cos(t*2)+squeeze*.013*sin(12.15*t));
+    charm.rotation.z=.18*swing+.037*sin(t*8);
+    tail.rotation.z=-.05*sin(t*3)-.044*wave;
+    for(const [i,arm] of arms.entries()){
+      const sign=i===0?-1:1;
+      const chosen=m.paw==null?i===0:m.paw===i;
+      arm.rotation.z=sign*(.018+.021*sin(2.9*t+i)+.018*stroke*squeeze+(chosen?wave*(.65+.19*sin(13.5*t)):0));
+      arm.rotation.x=chosen?-.37*wave:0;
+    }
+    pressFur(0,0,0);
+    // A hand-over-hand transfer. The supporting wrist comes forward only
+    // after the other hand has moved from the cheek back down to the tummy.
+    for(let i=0;i<2;i++){
+      const side=i===0?-1:1, lift=i?upR:upL;
+      const pet=(i?smooth(.36,.95,swap):1-smooth(.04,.63,swap));
+      const arc=sin(PI*lift);
+      const region=[mix(chin[0]+side*32,ears[i][0],lift)+side*85*arc,mix(chin[1],ears[i][1],lift)-35*arc,mix(chin[2],ears[i][2],lift)+54*arc];
+      const touchStrength=stroke*pet*squeeze;
+      region[0]+=side*21*(stroke-.5)*squeeze;
+      region[1]+=35*(stroke-.5)*squeeze;
+      region[2]=plushSurface(region[0],region[1])-10*touchStrength+42*arc;
+      if(pet>.49)pressFur(region[0],region[1],touchStrength);
+      const goal=local(face,...region);
+      const cup=local(body,608+side*100,871,174);
+      const off=(stroke-.5)*squeeze;
+      const k=goal.map((v,j)=>mix(cup[j],v,pet));
+      k[0]+=side*(6*off*pet+14*sin(PI*pet));
+      k[2]+=8-3.8*off*pet+56*sin(PI*pet);
+      const h=i?hands.right:hands.left;
+      h.place({pose:'hold',to:'scratch',curl:pet,at:k,touch:true,
+        scale:.86,rot:[.035,side*.052,-side*(.06+.23*lift+.032*off)*pet+side*.09*(1-pet)],
+        bend:.37*off*pet+.028,elbow:[i?1028:338,1332+Math.max(0,1-a.w)*430,178]});
+    }
+    mark('ear-l',face,...ears[0],70,69);mark('ear-r',face,...ears[1],70,69);
+    mark('chin',face,...chin,118,62);
+    for(let i=0;i<2;i++){
+      const pt=local(arms[i],i?138:-148,365,59);
+      mark(i?'paw-r':'paw-l',S.table,...pt,60,119);
+    }
+    mark('cat',body,606,620,115,194,307);
+  }
+  function tap(a,z){
+    const m=a.state;
+    if(z.startsWith('ear-')||z==='chin'){
+      if(a.w>.98)a.length=max(a.length,a.t+3.65);
+      m.lock=z;m.until=a.t+2.8;a.emit('pet',{zone:z});return true;
+    }
+    if(z.startsWith('paw-')||z==='cat'){
+      if(a.w>.98)a.length=max(a.length,a.t+2.7);
+      m.wave=a.t;m.paw=z==='paw-r'?1:0;a.emit('paw',{zone:z});return true;
+    }
+    return false;
+  }
+  return {pose,place,tap,ready};
+};

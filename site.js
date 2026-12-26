@@ -13,7 +13,7 @@
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   let paused=reduce.matches, inView=true, dirty=true, running=false, clock=0,last=0;
   let x=0,y=0,turn=0,press=null,prev,quietAt=0,releaseAt=0;
-  let girl=null,weather=null,loaded=false;
+  let girl=null,weather=null,loaded=false,wardrobe=null,staticMode=false,daily=null,mostlyInView=true;
   const ids=['home','research','publications','about'];
   const names={ai:['FLARE','FLARE'],geometry:['非线性霍尔效应','nonlinear Hall effect'],transport:['线性磁阻','linear magnetoresistance']};
   let promptTimer,tracked=-1,shown=!!preference('sessionStorage','rt-suggested'),hideTimer,recommended=-1;
@@ -41,11 +41,11 @@
     list('[data-zh]').forEach(el=>el.textContent=el.dataset[lang]);
     $('language').setAttribute('aria-label',t('Switch to English','切换为中文'));
     $('menu').setAttribute('aria-label',t('导航','Menu'));
-    touch.title=t('点点脸颊、头发或吊坠，也可以左右拖动','Tap her cheek, hair or pendant, or drag to turn');
+    touch.title=t('点发夹看穿搭，点吊坠读论文，也可以左右拖动','Tap the hairpin for today’s look, the pendant for a paper, or drag to turn');
     touch.setAttribute('aria-label',touch.title);
-    setPaused();greeting.hidden=true;suggest.hidden=true;
+    setPaused();greeting.hidden=true;suggest.hidden=true;hideLook();
     clearTimeout(promptTimer);tracked=-1;
-    renderSections(lang);updateScroll();
+    renderSections(lang);updateScroll();labelLook();daily?.translate();
   }
   $('language').onclick=()=>{
     const section=$(currentSection());
@@ -54,9 +54,11 @@
     if(section.id!=='home')scrollBy({top:$(section.id).getBoundingClientRect().top-old,behavior:'instant'});
   };
   function bubble(el,msg,buttons=[]){
+    if(el===greeting)hideLook();
     el.replaceChildren();el.hidden=false;
     if(el===suggest){
-      const img=document.createElement('img');img.src=girl?.avatar()||window.sakuraTexture;img.alt='';el.append(img);
+      const src=staticMode?wardrobe?.current?.image.src:girl?.avatar();
+      if(src){const img=document.createElement('img');img.src=src;img.alt='';el.append(img)}
     }
     const text=document.createElement('p');text.textContent=msg;el.append(text);
     const close=document.createElement('button');close.className='dismiss';
@@ -119,21 +121,96 @@
   });
   translate();
   const drawFallback=()=>{
-    canvas.style.backgroundImage='url('+window.sakuraTexture+')';
-    touch.title=t('轻触打招呼','Tap to say hello');touch.setAttribute('aria-label',touch.title);
+    staticMode=true;daily?.update(false);
+    if(wardrobe?.current)canvas.style.backgroundImage='url('+wardrobe.current.image.src+')';
   };
   const bg=$('scenery');
+  function labelLook(){
+    const selection=wardrobe?.current;
+    if(!selection)return;
+    const {current,look:style,state}=selection;
+    const btn=$('today'), icon=btn.querySelector('use'), label=btn.querySelector('span');
+    btn.hidden=false;$('meteo-credit').hidden=!current;
+    const title=t(...style.name);
+    if(current){
+      const [cn,en,type]=SakuraWardrobe.condition(current),degree=Math.round(current.temperature_2m)+'°';
+      icon.setAttribute('href','#'+type);
+      label.textContent=t('深圳 ','Shenzhen ')+degree;
+      btn.title=t('深圳 · '+cn+' '+degree+'C','Shenzhen · '+en+' '+degree+'C')+' · '+title;
+    }else{
+      icon.setAttribute('href','#gem');label.textContent=t('今日穿搭','Today’s look');
+      btn.title=title;
+    }
+    btn.setAttribute('aria-label',btn.title+' · '+t('查看穿搭','About this look'));
+    stage.dataset.outfit=selection.id;stage.dataset.weather=state;
+  }
+  const card=$('outfit-card');
+  function hideLook(){
+    $('outfit-card').hidden=true;$('today').setAttribute('aria-expanded','false');
+  }
+  function showLook(){
+    const selection=wardrobe?.current;
+    if(!selection)return;
+    const {current,look:style,state}=selection;
+    react('happy',.66,.2,'star');
+    greeting.hidden=true;
+    const rainy=current&&SakuraWardrobe.condition(current)[2]==='rain';
+    const talk=state==='live'&&style.weatherLine&&(selection.id==='garnet'||rainy)?style.weatherLine:style.line;
+    bubble(card,t(...talk));
+    card.querySelector('.dismiss').onclick=hideLook;
+    $('today').setAttribute('aria-expanded','true');
+    clearTimeout(hideTimer);
+    const title=document.createElement('strong');
+    title.textContent=t(...style.name);card.prepend(title);
+    if(current){
+      const temp=Math.round(current.temperature_2m),feels=Math.round(current.apparent_temperature);
+      const [cn,en]=SakuraWardrobe.condition(current);
+      const stamp=SakuraWardrobe.stamp(current.time*1000);
+      const summary=document.createElement('div');summary.className='sky';
+      summary.textContent=t('深圳 · '+cn+' '+temp+'°C · 体感 '+feels+'°C','Shenzhen · '+en+' '+temp+'°C · Feels like '+feels+'°C');
+      card.append(summary);
+      const credit=document.createElement('a');
+      credit.target='_blank';credit.rel='noopener noreferrer';credit.href='https://open-meteo.com/';
+      credit.textContent=(state==='cache'?t('上次更新 ','Last update '):'')+stamp+' · Open-Meteo ↗';
+      card.append(credit);
+    }
+  }
+  $('today').onclick=()=>{
+    if(!card.hidden)hideLook();
+    else showLook();
+  };
+  document.addEventListener('pointerdown',e=>{
+    if(!card.hidden&&!e.target.closest('#outfit-card,#today'))hideLook();
+  });
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')hideLook()});
+  wardrobe=SakuraWardrobe.create(selection=>{
+    if(girl){
+      girl.wear(selection.id,selection.image,selection.look);
+      girl.breeze(selection.current?.wind_speed_10m);
+    }
+    if(staticMode)drawFallback();else canvas.style.backgroundImage='';
+    hideLook();
+    labelLook();dirty=true;start();
+  });
   function apply(next){
     look={...next};
     bg.style.backgroundImage='url("assets/'+look.scene+'.webp")';
-    girl?.colorHair(look.hair);setPaused();dirty=true;start();
+    const ready=wardrobe.select(look.outfit);
+    if(girl)girl.ready=ready;
+    girl?.colorHair(look.hair);daily?.update(look.motion&&!staticMode);setPaused();dirty=true;start();
   }
   // Only respond to the same-origin local owner preview, never to arbitrary embeds.
   if(location.hostname==='127.0.0.1'&&location.pathname.startsWith('/preview/')){
     window.addEventListener('message',e=>{
-      if(e.source!==parent||e.origin!==location.origin||e.data?.type!=='try-style')return;
+      if(e.source!==parent||e.origin!==location.origin)return;
+      if(e.data?.type==='try-action'){
+        if(typeof e.data.id==='string')daily?.run(e.data.id);
+        return;
+      }
+      if(e.data?.type!=='try-style')return;
       const v=e.data.style;
-      if(v&&/^#[0-9a-f]{6}$/i.test(v.hair)&&['window','room','sakura','stars'].includes(v.scene))apply(v);
+      if(v&&/^#[0-9a-f]{6}$/i.test(v.hair)&&['window','room','sakura','stars'].includes(v.scene)&&
+        (v.outfit==='auto'||SakuraWardrobe.valid(v.outfit)))apply(v);
     });
   }
   function start(){
@@ -142,18 +219,23 @@
   }
   function frame(now){
     if(!inView||document.hidden){running=false;return}
-    if(last&&now-last<1000/36){requestAnimationFrame(frame);return}
-    const dt=last?Math.min(.08,(now-last)*.001):.016;last=now;
+    if(last&&now-last<15){requestAnimationFrame(frame);return}
+    const dt=last?Math.min(.12,(now-last)*.001):.016;last=now;
     if(!paused)clock+=dt;
-    if(!press&&now>releaseAt)turn*=Math.exp(-dt*2.35);
+    if(!press&&now>releaseAt)turn*=Math.exp(-dt*5.4);
     if(now>quietAt){x=0;y=0}
     if(girl){
-      let st=girl.state,k=1-Math.exp(-dt*8);
+      const st=girl.state,k=1-Math.exp(-dt*6);
       if(!paused&&look.motion){
-        st.x+=(x-st.x)*k;st.y+=(y-st.y)*k;st.age+=dt;
+        daily?.tick();
+        const glance=1-Math.exp(-dt*14);
+        st.gazeX+=(x-st.gazeX)*glance;st.gazeY+=(y-st.gazeY)*glance;
+        st.x+=(st.gazeX-st.x)*k;st.y+=(st.gazeY-st.y)*k;st.age+=dt;
       }
-      if(!look.motion){st.x=0;st.y=0;st.age=10}
-      st.turn+=((look.motion?turn:0)-st.turn)*(paused?1:k);
+      if(!look.motion){st.x=st.y=st.gazeX=st.gazeY=st.turn=st.trailing=0;st.age=10}
+      const follow=1-Math.exp(-dt*(press?12:7.5));
+      st.turn+=((look.motion?turn:0)-st.turn)*(paused?1:follow);
+      st.trailing+=(st.turn-st.trailing)*(paused?1:1-Math.exp(-dt*5.7));
       if(dirty||(!paused&&look.motion)){
         girl.pose(look.motion?clock:0);girl.render();
       }
@@ -163,9 +245,9 @@
     if(paused||(!look.motion&&!look.petals)){running=false;return}
     requestAnimationFrame(frame);
   }
-  $('animation').onclick=()=>{paused=!paused;setPaused();dirty=true;start()};
-  reduce.addEventListener('change',e=>{paused=e.matches;setPaused();dirty=true;start()});
-  new IntersectionObserver(entries=>{inView=entries[0].isIntersecting;if(inView)start()}).observe(stage);
+  $('animation').onclick=()=>{daily?.resetPause();paused=!paused;setPaused();dirty=true;start()};
+  reduce.addEventListener('change',e=>{daily?.resetPause();paused=e.matches;setPaused();dirty=true;start()});
+  new IntersectionObserver(([entry])=>{inView=entry.isIntersecting;mostlyInView=entry.intersectionRatio>=.54;if(inView)start()},{threshold:[0,.54]}).observe(stage);
   document.addEventListener('visibilitychange',()=>{updateScroll();start()});
   function react(kind,u,v,fx){
     if(!paused&&look.motion&&girl){girl.state.react=kind;girl.state.age=0}
@@ -183,9 +265,11 @@
   $('discover').onclick=recommend;
   let taps=0;
   function tap(u=.56,v=.36){
+    if(daily&&!staticMode)return daily.tap(u,v);
     const center=innerWidth>800?.56:.5;
     const r=(u-center)*stage.clientWidth/stage.clientHeight;
     if(Math.abs(r)>.51){react('nod',u,v,look.scene==='stars'?'star':'petal');return}
+    if(wardrobe.current&&r>.044&&r<.235&&v>.10&&v<.267){showLook();return}
     if(v>.56&&Math.abs(r)<.24){recommend();return}
     if(v<.225||Math.abs(r)>.184){
       react('happy',u,v,'heart');bubble(greeting,t('今天的风，把发带也吹起来啦。','Even my ribbons caught the breeze.'));
@@ -199,35 +283,74 @@
   document.addEventListener('pointermove',e=>{
     if(!inView||!loaded)return;
     const [u,v]=where(e);
-    x=clamp((u-(innerWidth>800?.56:.5))*2);y=clamp((v-.335)*1.75);
+    if(!press&&daily&&!staticMode){
+      if(e.target===touch&&e.pointerType!=='touch')daily.move(u,v);else daily.move(-1,-1);
+    }
+    x=Math.tanh((u-(innerWidth>800?.56:.5))*2.1);y=Math.tanh((v-.335)*1.75);
     quietAt=performance.now()+2700;
     if(!paused&&look.petals&&prev&&u>=0&&u<=1&&v>=0&&v<=1)weather.wind(u,v,clamp(u-prev[0],-.06,.06),clamp(v-prev[1],-.06,.06));
     prev=[u,v];
-    if(press&&press.id===e.pointerId&&look.motion){
-      const dx=e.clientX-press.x;if(Math.abs(dx)>5)press.dragged=true;
-      turn=clamp(press.turn+dx/stage.clientHeight*1.9,-.56,.56);dirty=true;start();
+    if(press&&press.id===e.pointerId){
+      const dx=e.clientX-press.x,dy=e.clientY-press.y;
+      if(Math.hypot(dx,dy)>6)press.dragged=true;
+      if(!look.motion||!press.dragged)return;
+      // Resist at the edges. Reversing a long drag immediately moves the pose back.
+      press.travel=clamp(press.travel+(e.clientX-press.last)/stage.clientHeight*1.42,-1.01,1.01);
+      press.last=e.clientX;
+      turn=.56*Math.tanh(press.travel/.56);
+      x*=.58;y*=.55;dirty=true;start();
     }
   },{passive:true});
   touch.onpointerdown=e=>{
-    if(e.button!==0||!loaded)return;
-    press={id:e.pointerId,x:e.clientX,turn};touch.setPointerCapture(e.pointerId);
+    if(e.button!==0||!loaded||press||!e.isPrimary)return;
+    // A compatibility mousedown after a tap would move focus from the paper
+    // back to this button. Vertical scrolling still uses CSS touch-action.
+    if(e.pointerType==='touch'||e.pointerType==='pen')e.preventDefault();
+    const held=girl?.state.turn||0;
+    press={id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,travel:.56*Math.atanh(clamp(held/.56,-.944,.944))};
+    turn=held;daily?.move(-1,-1);touch.setPointerCapture(e.pointerId);
   };
+  function relax(){
+    press=null;releaseAt=0;quietAt=0;x=0;y=0;
+    if(paused||!look.motion)turn=0;
+    dirty=true;start();
+  }
   touch.onpointerup=e=>{
     if(press&&e.pointerId===press.id){
-      if(!press.dragged)tap(...where(e));press=null;releaseAt=performance.now()+600;
+      const click=!press.dragged&&Math.hypot(e.clientX-press.x,e.clientY-press.y)<7;
+      relax();
+      if(click)tap(...where(e));
     }
   };
-  touch.onpointercancel=()=>{press=null;releaseAt=0};
-  touch.onclick=e=>{if(e.detail===0)tap()};
+  touch.onpointercancel=touch.onlostpointercapture=e=>{if(press?.id===e.pointerId)relax()};
+  window.addEventListener('blur',relax);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)relax()});
+  touch.onclick=e=>{if(e.detail===0){
+    const target=girl?.moments?.targets.find(o=>o.name==='take'||o.name==='game'||o.name==='cat'||o.name==='face');
+    if(target){
+      const offset=(canvas.getBoundingClientRect().left-stage.getBoundingClientRect().left)/stage.clientWidth;
+      tap(target.u+offset,target.v);
+    }else tap();
+  }};
   touch.onkeydown=e=>{
-    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
-      e.preventDefault();turn=e.key==='ArrowLeft'?-.55:.55;releaseAt=performance.now()+900;dirty=true;start();
+    if(look.motion&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+      e.preventDefault();turn=e.key==='ArrowLeft'?-.47:.47;releaseAt=performance.now()+720;dirty=true;start();
+      if(paused)setTimeout(()=>{if(!press&&performance.now()>=releaseAt)relax()},750);
     }
   };
   weather=createWeather($('back'),$('front'));
   try{girl=window.portrait=makePortrait(canvas,look.hair)}catch(err){console.warn('Static portrait mode',err);drawFallback()}
-  canvas.addEventListener('webglcontextlost',drawFallback);
-  canvas.addEventListener('webglcontextrestored',()=>{canvas.style.backgroundImage='';dirty=true;start()});
+  if(girl?.moments){
+    daily=wireDaily({girl,stage,canvas,touch,t,$,react,recommend,showLook,time:()=>clock,
+      quiet:()=>{greeting.hidden=true;hideLook()},
+      resume:()=>{const wasPaused=paused;paused=false;setPaused();dirty=true;start();return wasPaused},
+      restore:(stop=true)=>{if(stop)paused=true;setPaused();dirty=true;start()},
+      canAuto:()=>window.top===window&&mostlyInView&&look.motion&&look.daily!==false&&!reduce.matches&&!press&&
+        greeting.hidden&&card.hidden&&suggest.hidden&&!document.querySelector('dialog[open]')&&currentSection()==='home'
+    });
+  }
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();drawFallback()});
+  canvas.addEventListener('webglcontextrestored',()=>{staticMode=false;canvas.style.backgroundImage='';daily?.update(look.motion);dirty=true;start()});
   loaded=true;apply(look);
   if(ids.includes(location.hash.slice(1)))requestAnimationFrame(()=>$(location.hash.slice(1)).scrollIntoView({behavior:'instant'}));
 })();

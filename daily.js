@@ -1,0 +1,201 @@
+// Guest interactions live here. Wardrobe and backdrop controls live only in the local editor.
+window.wireDaily=api=>{
+  'use strict';
+  const {girl,stage,canvas,touch,t,$,react,recommend,showLook,quiet,resume,restore,canAuto,time}=api;
+  const m=girl.moments;
+  const intro=$('interlude'),chooser=$('daily'),panel=$('pastimes'),aside=$('aside-line');
+  const pick=$('discover'),label=pick.querySelector('span');
+  const options={
+    cat:['cat','陪猫猫玩','Pet the cat'],
+    brew:['pour','手冲咖啡','Pour-over'],
+    sip:['cup','尝一口','Coffee break'],
+    read:['book','读论文','Read papers'],
+    offer:['letter','递篇论文','Get a paper'],
+    game:['console','偷偷玩游戏','Play a game'],
+    rest:['back-home','回到窗边','By the window']
+  };
+  const rotation=['cat','read','brew','sip','offer','game'];
+  const owner=location.hostname==='127.0.0.1'&&location.pathname.startsWith('/preview/')&&window!==window.parent;
+  let mode='',take=-1,autoAt=13,idx=0,tip=0,hover='',at=0,lastTip=-30,lastPaper=-1,lastHello=0;
+  let hoverAck=false,temporarilyPlaying=false;
+  // A shared link can open a public activity once. Appearance is never read
+  // from the URL, and the normal visibility and reduced-motion rules apply.
+  const shared=new URLSearchParams(location.search).get('moment');
+  if(rotation.includes(shared)&&(!location.hash||location.hash==='#home')){
+    idx=rotation.indexOf(shared);
+    autoAt=.5;
+  }
+  for(const [key,[icon]] of Object.entries(options)){
+    if(key!=='rest'&&!m.list.includes(key))continue;
+    const button=document.createElement('button');
+    button.type='button';button.dataset.daily=key;
+    button.innerHTML='<svg aria-hidden="true"><use href="#m-'+icon+'"/></svg><span></span>';
+    button.onclick=e=>{hide(e.detail===0);run(key)};
+    panel.append(button);
+  }
+  function hide(focus=false){
+    const wasOpen=!panel.hidden;
+    panel.hidden=true;chooser.setAttribute('aria-expanded','false');if(focus&&wasOpen)chooser.focus({preventScroll:true});
+  }
+  function clear(){
+    clearTimeout(tip);aside.hidden=true;
+  }
+  function translate(){
+    const [icon,cn,en]=options[mode]||['daily','她的日常','Moments'];
+    chooser.querySelector('span').textContent=t(cn,en);
+    chooser.querySelector('use').setAttribute('href','#m-'+icon);
+    chooser.setAttribute('aria-label',t('选择她的日常动作','Choose an activity')+(mode?t('，正在',' · ')+t(cn,en):''));
+    panel.setAttribute('aria-label',t('日常动作','Activities'));
+    for(const button of panel.children){
+      const key=button.dataset.daily;
+      button.setAttribute('aria-pressed',String((mode||'rest')===key));
+      button.querySelector('span').textContent=t(...options[key].slice(1));
+    }
+    label.textContent=take<0?t('推荐一篇','Pick a paper'):t('接过论文','Take paper');
+    pick.toggleAttribute('data-take',take>=0);
+    pick.querySelector('use').setAttribute('href',take<0?'#spark':'#m-letter');
+    touch.setAttribute('aria-label',t('与她互动。左右键转动，回车打招呼。可在她的日常中选择动作。','Use the left and right arrows to turn, Enter to greet, or Moments to choose an activity.'));
+    touch.removeAttribute('title');
+    clear();
+  }
+  function update(enabled){
+    intro.hidden=!enabled;
+    if(!enabled){hide();m.stop(true);clear()}
+    translate();
+  }
+  function say(cn,en,ms=3000){
+    if(!panel.hidden||!$('greeting').hidden||!$('outfit-card').hidden)return;
+    clear();
+    aside.hidden=false;aside.textContent=t(cn,en);tip=setTimeout(clear,ms);
+  }
+  function active(id){
+    mode=id;take=-1;
+    if(id)stage.dataset.active=id;else delete stage.dataset.active;
+    if(owner)parent.postMessage({type:'action-playing',id},location.origin);
+    translate();
+  }
+  function notify(type,d){
+    if(type==='start'){active(d.id);if(['read','offer'].includes(mode))lastPaper=d.index}
+    if(type==='end'){
+      active('');autoAt=time()+16+Math.random()*10;
+      queueMicrotask(()=>{if(!m.current&&temporarilyPlaying){temporarilyPlaying=false;restore()}});
+    }
+    if(type==='offer'){
+      take=d.index;translate();
+      say('帮你留了这篇，要看看吗？','I set this one aside for you.',4000);
+    }
+    if(type==='page'){lastPaper=d.index}
+    if(type==='take'){accept(d.index)}
+    if(type==='pet')react('smile',.56,.63,'heart');
+    if(type==='paw'){react('happy',.55,.72,'heart');say('小爪子也想和你打招呼。','A tiny paw says hello.')}
+    if(type==='caught'){setTimeout(()=>{if(mode==='game')say('咦，你什么时候来的？','Oh! How long have you been here?')},460)}
+    if(type==='excuse')say('我在……复习量子力学。','I was just… revising quantum mechanics.');
+    if(type==='sip')say(d.zone==='steam'?'还有点烫，慢慢喝。':'这一口有一点花香。',d.zone==='steam'?'Still steaming. Give it a moment.':'A little floral on the finish.');
+    if(type==='brew'){
+      if(d.zone==='pot')say('绕小圈，水流再细一点。','Small circles. Keep the stream steady.');
+      if(d.zone==='filter')say('第一次手冲，这样闷蒸对吗？','My first pour-over. Is the bloom right?');
+      if(d.zone==='server')say('再等一小会儿，马上就好。','Just a few more drops.');
+    }
+  }
+  function accept(i){
+    take=-1;translate();m.stop();window.focusPaper(i);
+  }
+  m.configure(notify);
+  function run(id,user=true){
+    if(intro.hidden||!Object.hasOwn(options,id))return;
+    hide();clear();quiet();
+    if(id==='rest'){
+      m.stop(true);restore(false);autoAt=time()+49;return;
+    }
+    if(user&&resume())temporarilyPlaying=true;
+    const count=profile.papers.length;
+    if(!count&&['read','offer','game'].includes(id))return;
+    let paper=id==='offer'&&mode==='read'?m.paper:(lastPaper+1)%Math.max(1,count);
+    m.play(id,paper,user);
+    autoAt=time()+30;
+  }
+  chooser.onclick=e=>{
+    if(!panel.hidden){hide();return}
+    quiet();clear();panel.hidden=false;chooser.setAttribute('aria-expanded','true');
+    if(e.detail===0)panel.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+  };
+  panel.onkeydown=e=>{
+    const keys=['ArrowUp','ArrowLeft','ArrowDown','ArrowRight','Home','End'];
+    if(!keys.includes(e.key))return;
+    const buttons=Array.from(panel.children),n=buttons.length,k=buttons.indexOf(document.activeElement);
+    const next=e.key==='Home'?0:e.key==='End'?n-1:(k+(keys.indexOf(e.key)<2?-1:1)+n)%n;
+    e.preventDefault();buttons[next].focus({preventScroll:true});
+  };
+  document.addEventListener('pointerdown',e=>{
+    if(!intro.contains(e.target))hide();
+    if(!touch.contains(e.target))clear();
+  });
+  document.addEventListener('focusin',e=>{if(!intro.contains(e.target))hide()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){hide(true);clear()}});
+  pick.onclick=()=>{clear();if(take>=0)accept(take);else recommend()};
+  function hit(u,v){
+    const offset=(canvas.getBoundingClientRect().left-stage.getBoundingClientRect().left)/stage.clientWidth;
+    return m.pick(u-offset,v);
+  }
+  function move(u,v){
+    const zone=u<0||v<0||u>1||v>1?'':hit(u,v);
+    if(zone!==hover){
+      hover=zone;hoverAck=false;at=time();
+      m.hover(zone);
+      girl.state.zone=zone;
+      if(zone)touch.dataset.hover=zone;else delete touch.dataset.hover;
+    }
+  }
+  const hints={
+    'pin':['点发夹，看看今天的穿搭。','Tap the clip for today’s look.'],
+    'gem':['点一下吊坠，挑篇论文吧。','Tap the pendant for a paper.'],
+    'paw-l':['碰一下小爪子。','Tap a paw.'],'paw-r':['碰一下小爪子。','Tap a paw.'],
+    'page-r':['点书页，翻到下一篇。','Tap the page to turn it.'],
+    'filter':['看看咖啡粉鼓起来了吗？','Is the coffee blooming?']
+  };
+  function tick(){
+    if(intro.hidden)return;
+    const now=time();
+    if(!hoverAck&&hover&&now-at>1.08){
+      hoverAck=true;
+      if(hints[hover]&&now-lastTip>18&&panel.hidden){
+        say(...hints[hover],2500);lastTip=now;
+      }
+    }
+    if(!mode&&girl.outfit&&now>autoAt&&panel.hidden&&canAuto()){
+      const id=rotation[idx++%rotation.length];run(id,false);
+    }
+  }
+  function tap(u,v){
+    const z=hit(u,v);
+    clear();hoverAck=true;lastTip=time();autoAt=time()+21;
+    if(m.tap(z))return;
+    if(z==='pin'){showLook();return}
+    if(z==='gem'||z==='coat'){recommend();return}
+    if(z==='clasp'){
+      react('nod',u,v,'star');
+      if(!intro.hidden)run('offer');else recommend();
+      return;
+    }
+    quiet();
+    const side=z.endsWith('-l')?-1:1;girl.state.side=side;
+    if(z.startsWith('eye-')){
+      react('wink',u,v,'star');
+    }else if(z.startsWith('cheek-')){
+      react('blush',u,v,'heart');
+    }else if(z.startsWith('ribbon-')||z.startsWith('hair-')){
+      react('ribbon',u,v,'petal');
+    }else if(z==='crown'){
+      react('happy',u,v,'heart');
+    }else if(z==='face'){
+      react('nod',u,v,'star');
+      const words=[['窗边的位置给你留着呢。','I saved you the window seat.'],['今天想读哪一篇？','What shall we read today?'],['要一起喝杯咖啡吗？','Coffee together?']];
+      say(...words[lastHello++%words.length]);
+    }else{
+      react('breeze',u,v,'petal');
+    }
+  }
+  touch.addEventListener('pointerleave',()=>move(-1,-1));
+  window.addEventListener('blur',()=>move(-1,-1));
+  return {tick,move,tap,run,update,translate,hide,clear,resetPause(){temporarilyPlaying=false}};
+};

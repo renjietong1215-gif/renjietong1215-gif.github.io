@@ -50,7 +50,7 @@ h1{display:flex;align-items:baseline;margin:25px 0 16px;gap:clamp(12px,1.35vw,24
 #stage{position:absolute;right:max(0px,(100% - 1670px)/2);width:min(60.5vw,965px);height:100%;top:0;user-select:none;-webkit-user-select:none;isolation:isolate;--offset:6%}
 #scenery,#stage canvas,#touch{position:absolute;inset:0;width:100%;height:100%}
 #scenery{background:center 48% / cover no-repeat;filter:blur(1.3px) saturate(.95);opacity:.93;inset:-4px;width:calc(100% + 8px);height:calc(100% + 8px)}
-#stage:after{position:absolute;inset:0 -6px -1px -8px;content:'';background:linear-gradient(90deg,white 1.5%,#ffffffed 9%,#ffffff96 19%,#ffffff1a 34%,transparent 44%),linear-gradient(0deg,#fff 0%,#ffffffbf 4%,#ffffff10 13%,transparent 19%);pointer-events:none}
+#stage:after{position:absolute;inset:0 -6px -1px -8px;content:'';background:linear-gradient(90deg,white 1.5%,#ffffffed 9%,#ffffff96 19%,#ffffff1a 34%,transparent 44%),linear-gradient(0deg,#fff 0%,#ffffffc7 3%,#ffffff10 9%,transparent 13%);pointer-events:none}
 #stage canvas{pointer-events:none}
 #stage #model{left:var(--offset);background:center bottom / auto 100% no-repeat}
 #touch{cursor:grab;touch-action:pan-y;left:16%;width:84%;z-index:1;-webkit-tap-highlight-color:transparent}
@@ -103,3 +103,86 @@ footer a{gap:6px}
 
 #stage{overflow:hidden}
 #scenery{filter:blur(2.25px) saturate(.87);opacity:.87}
+
+/* Weather and the outfit note share the existing interaction area. */
+#today {font-variant-numeric:tabular-nums;gap:6px}
+#today svg{color:#5473a5}
+#outfit-card.look-note {padding:15px 36px 14px 18px;max-width:min(310px,81%)}
+.look-note strong{display:block;margin-bottom:4px;font-size:1rem;color:#913e60;letter-spacing:.04em}
+.look-note .sky{margin-top:9px;font-size:.8rem;color:#395782;line-height:1.5}
+.look-note a{display:inline-block;font-size:.76rem;color:#626f87;line-height:1.6}
+.look-note a:hover,#meteo-credit:hover{text-decoration:underline}
+#meteo-credit{font-size:.78rem;color:#5a7294}
+@media(max-width:600px){
+  footer{flex-wrap:wrap;row-gap:5px;padding:17px 0;min-height:86px}
+  #meteo-credit{order:3;width:100%;font-size:.74rem}
+  .tools{gap:6px}
+  .tools button:not(#animation){padding:0 12px;min-height:37px}
+  .tools button{white-space:nowrap}
+  #outfit-card.look-note{bottom:22%;font-size:.85rem;line-height:1.5;padding-top:12px;padding-bottom:12px}
+}
+@media(max-width:370px){
+  .tools{right:3.8%;gap:5px}
+  .tools button:not(#animation){padding:0 9px;font-size:.77rem;gap:5px}
+}
+#stage #model{background-position:50% -36%;background-size:auto 108.2%}
+.tools.sky-control{top:6.5%;bottom:auto}
+.sky-control #today{background:#ffffffe6;color:#304970;box-shadow:0 2px 14px #283b6321}
+.sky-control #today[aria-expanded=true]{background:#fff;color:#963959}
+#outfit-card.look-note{right:38%;right:min(37.5vw,calc((100% - 1670px)/2 + 640px));bottom:34%;width:clamp(198px,18vw,270px);z-index:4}
+@media(max-width:1670px){#outfit-card.look-note{right:34.8%;width:clamp(187px,17.6vw,264px)}}
+@media(max-width:1050px){#outfit-card.look-note{right:30.5%;width:19.5vw;max-width:none;font-size:.87rem;padding:14px 28px 14px 14px}}
+@media(max-width:800px){
+  .tools.sky-control{top:10%;right:4.5%}
+  .sky-control #today{font-size:.77rem;min-height:34px;padding-inline:10px}
+  #outfit-card.look-note{right:5%;bottom:calc(clamp(300px,74vw,460px) - 10px);width:min(350px,90%);max-width:none}
+}
+@media(max-width:390px){.tools:not(.sky-control){bottom:4.2%}}
+@media(max-width:800px){
+  .tools.sky-control{top:6%;right:auto;left:4.5%}
+  .tools:not(.sky-control){justify-content:space-between;left:5%;right:5%;bottom:5%;pointer-events:none}
+  .tools button{pointer-events:auto}
+  #stage:after{background:linear-gradient(0deg,#fff,transparent 9.5%,transparent 92%,white 99%)}
+  #outfit-card.look-note{background:white}
+}
+@media(min-width:801px) and (max-width:1200px){
+  .tools:not(.sky-control){justify-content:space-between;left:19%;right:3%;pointer-events:none}
+  .tools button{pointer-events:auto}
+  #outfit-card.look-note{top:50%;bottom:auto;transform:translateY(-50%);right:31%;width:min(25vw,255px);max-width:none;padding:16px 27px 16px 15px;line-height:1.55}
+  .look-note .sky{font-size:.74rem}
+  .look-note a{font-size:.72rem}
+}
+
+/* A small window on her day. Readers can pick a scene or leave her at the window. */
+#interlude{position:absolute;z-index:5;top:6.5%;left:23.5%;font-size:.86rem;color:#344366}
+#interlude svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.67;stroke-linecap:round;stroke-linejoin:round;color:#ae5071;flex-shrink:0}
+#interlude button{display:flex;align-items:center;gap:7px;font-weight:500;white-space:nowrap}
+#daily{min-height:38px;padding:0 13px;border:1px solid #fff9;border-radius:32px;background:#fffcf9e8;box-shadow:0 3px 14px #5c496623;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#daily[aria-expanded=true],#daily:hover{background:white;color:#9d3e61}
+#daily i{display:block;width:6px;height:6px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);margin:-3px 1px 0 2px}
+#daily[aria-expanded=true] i{transform:rotate(225deg);margin-top:3px}
+#pastimes{position:absolute;top:calc(100% + 10px);left:0;border:1px solid #fff9;box-shadow:0 12px 32px #40334a24;border-radius:20px;padding:7px;background:#fffdfaf5;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);display:grid;gap:1px}
+#pastimes button{border-radius:13px;min-width:131px;padding:9px 11px;min-height:40px}
+#pastimes button:hover,#pastimes button[aria-pressed=true]{background:#f9e8ed;color:#8f3a5b}
+#pastimes [data-daily="rest"]{border-top:1px solid #eee1e1;color:#576684;border-radius:0 0 12px 12px}
+#pastimes button:focus-visible{outline-offset:-1px}
+#aside-line{position:absolute;z-index:3;left:22.5%;top:55%;pointer-events:none;border-radius:17px 17px 4px 17px;padding:11px 15px;max-width:min(24%,214px);box-shadow:0 4px 22px #41334e1c;font-size:.87rem;line-height:1.6;color:#594052;background:#fffbf8f0;backdrop-filter:blur(10px);text-wrap:pretty}
+#stage[data-active] #daily{background:#fff9f5f2;color:#98395b}
+#stage #touch[data-hover]:not([data-hover=air]):not(:active){cursor:pointer}
+#stage[data-active=offer] #discover[data-take]{color:#932853;background:#fff9f9}
+@media(min-width:801px) and (max-width:1200px){
+  #interlude{left:17%;font-size:.81rem}
+  #daily{min-height:37px;padding:0 10px}
+  #aside-line{left:15%;max-width:30%;font-size:.81rem}
+  #pastimes button{min-width:108px;padding-inline:8px}
+}
+@media(max-width:800px){
+  #interlude{top:6%;right:4.5%;left:auto;font-size:.77rem}
+  #daily{min-height:34px;padding:0 10px}
+  #interlude button{gap:5px}
+  #interlude svg{width:16px;height:16px}
+  #pastimes{left:auto;right:0;grid-template-columns:auto auto;gap:2px}
+  #pastimes button{min-width:99px;padding-inline:9px}
+  #pastimes [data-daily="rest"]{grid-column:1/-1;justify-content:center}
+  #aside-line{left:4%;top:auto;bottom:22%;font-size:.74rem;line-height:1.52;padding:8px 10px;max-width:34%;border-radius:12px 12px 3px 12px}
+}

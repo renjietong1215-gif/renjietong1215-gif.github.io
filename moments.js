@@ -1,0 +1,124 @@
+// Quiet, timed vignettes. Each one owns its props, contacts and gaze cues.
+// Time advances with the portrait clock, so tab switches and pause cannot skip a beat.
+window.makeMoments=options=>{
+  'use strict';
+  const S=makeStudio(options);
+  const {T,table,joint,clamp,smooth,windowed,mix,point,head,frame,skull,coatZ,canvas,readOutfit}=S;
+  const lengths={cat:15.4,brew:16.7,sip:10.9,read:14.7,offer:12.4,game:13.6};
+  const builders={cat:window.plushScene,brew:window.brewScene,sip:window.sipScene,read:window.paperScene,offer:window.paperScene,game:window.gameScene};
+  const list=Object.keys(builders).filter(id=>!!builders[id]);
+  const studios={},targets=[];
+  const wash=S.tex(128,128,(c,w,h)=>{
+    const g=c.createRadialGradient(64,64,10,64,64,64);
+    g.addColorStop(0,'#54173357');g.addColorStop(.54,'#6f16363c');g.addColorStop(1,'#68153100');c.fillStyle=g;c.fillRect(0,0,w,h);
+  });
+  const shade=S.mesh(table,'Soft contact',new T.PlaneGeometry(1,1),S.flat(0xffffff,{map:wash,transparent:true,depthWrite:false}));
+  shade.visible=false;
+  const shadows={cat:[720,910,651,738],brew:[633,918,870,539],read:[681,895,795,531],offer:[655,889,669,670],game:[689,841,629,422],sip:[698,779,412,336]};
+  let now=0,previous=0,lastTick=0,cur=null,follow=null,hands=null,visibleZone='',hoverStart=0;
+  let listener=()=>{};
+  let width=0,height=0;
+  function reproject(){
+    const {camera:c}=S,nextWidth=c.right-c.left,nextHeight=c.top-c.bottom;
+    if(width&&height)for(const mark of targets){
+      mark.u=.5+(mark.u-.5)*width/nextWidth;mark.v*=height/nextHeight;
+      mark.rx*=width/nextWidth;mark.ry*=height/nextHeight;
+    }
+    width=nextWidth;height=nextHeight;
+  }
+  function configure(notify){listener=notify}
+  function open(id,index=0,user=true){
+    hands??=makeHands(S);
+    if(!studios[id]){
+      const parent=joint(table,id);
+      studios[id]={parent,view:builders[id](S,parent,hands,id)};
+    }
+    const {parent,view}=studios[id];
+    parent.visible=true;
+    cur={id,index,user,parent,view,t:0,dt:0,w:0,start:now,length:lengths[id],end:null,
+      active:'',over:0,state:{},emit:(type,extra)=>listener(type,{id,...extra})};
+    cur.view.enter?.(cur);listener('start',{id,index,user});
+  }
+  function finish(){
+    if(!cur)return;
+    const {id,index}=cur;
+    cur.parent.visible=false;hands.hide();cur=null;shade.visible=false;
+    listener('end',{id,index});
+    if(follow){const q=follow;follow=null;open(...q)}
+  }
+  function stop(fast=false){
+    follow=null;
+    if(!cur)return;
+    if(fast)finish();
+    else if(cur.end==null)cur.end=now;
+  }
+  function play(id,index=0,user=true){
+    if(!list.includes(id))return false;
+    if(cur){stop();follow=[id,index,user]}
+    else open(id,index,user);
+    return true;
+  }
+  function plan(t,s){
+    previous=now;now=t;
+    if(!cur)return {};
+    if(now<previous)cur.start+=now-previous;
+    cur.t=now-cur.start;
+    if(cur.t>=cur.length||(cur.end!==null&&now-cur.end>=.46)){
+      finish();if(!cur)return {};
+    }
+    const a=cur;
+    a.dt=clamp(now-previous,0,.075);
+    a.w=windowed(a.t,0,.96,a.length-.95,a.length);
+    if(a.end!==null)a.w*=1-smooth(a.end,a.end+.46,now);
+    a.active=visibleZone;a.over=now-hoverStart;
+    a.parent.position.y=-885*(1-a.w);
+    const act=a.view.pose(a);
+    for(const p in act)act[p]*=a.w;
+    act.weight=a.w;
+    return act;
+  }
+  // Reproject the actual contacts in the current pose. The same list handles hover,
+  // mouse, tablet and touch. Tiny details get a little additional hit area.
+  function mark(name,obj,x,y,z,rx,ry=rx){
+    const [u,v]=point(obj,x,y,z);
+    targets.push({name,u,v,rx:rx*.002/(S.camera.right-S.camera.left),ry:ry*.002/(S.camera.top-S.camera.bottom)});
+  }
+  function place(t,act){
+    targets.length=0;reproject();
+    if(cur){
+      cur.view.place(cur,mark);
+      const [sx,sy,sw,sh]=shadows[cur.id];
+      shade.scale.set(sw,sh,1);shade.visible=cur.w>.02;
+      shade.material.opacity=cur.w*(cur.id==='sip'?.76:.87);
+      S.set(shade,sx,sy+885*(1-cur.w),342);
+      if(cur.w<.43)targets.length=0;
+    }
+    const look=window.SakuraWardrobe?.library?.[readOutfit()];
+    const pin=look?.pin||[810,207],gem=look?.gem||[742,754];
+    mark('pin',head,...pin,skull(...pin),89,74);
+    mark('eye-l',head,580,360,skull(580,360),66,37);
+    mark('eye-r',head,746,324,skull(746,324),64,37);
+    mark('ribbon-l',head,432,474,82,112,96);mark('ribbon-r',head,904,428,78,110,96);
+    mark('cheek-l',head,581,425,210,83,57);mark('cheek-r',head,761,390,209,76,51);
+    mark('face',head,675,381,236,191,157);mark('crown',head,603,167,176,272,168);
+    mark('gem',frame,gem[0],gem[1],coatZ(gem[0],gem[1]),76,84);
+    if(look?.clasp){const [x,y]=look.clasp;mark('clasp',frame,x,y,coatZ(x,y),85,78)}
+    mark('hair-l',head,226,833,-60,194,407);mark('hair-r',head,1091,811,-60,153,401);
+    mark('coat',frame,710,916,180,355,391);
+    lastTick=t;
+  }
+  function pick(u,v){
+    return targets.find(o=>Math.pow((u-o.u)/o.rx,2)+Math.pow((v-o.v)/o.ry,2)<=1)?.name||'air';
+  }
+  function hover(zone){
+    if(zone!==visibleZone){visibleZone=zone;hoverStart=now}
+  }
+  function tap(zone){
+    if(!cur||cur.end!==null)return false;
+    return !!cur.view.tap?.(cur,zone);
+  }
+  return {play,stop,plan,place,reproject,pick,hover,tap,configure,list,targets,
+    get current(){return cur?.id||''},get paper(){return cur?.index??-1},
+    get time(){return cur?.t??0},get view(){return cur?.view},
+    get fingers(){return hands?[hands.left.guide(),hands.right.guide()]:[]}};
+};
