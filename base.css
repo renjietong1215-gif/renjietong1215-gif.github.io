@@ -166,14 +166,14 @@ footer a{gap:6px}
 #pastimes button:hover,#pastimes button[aria-pressed=true]{background:#f9e8ed;color:#8f3a5b}
 #pastimes [data-daily="rest"]{border-top:1px solid #eee1e1;color:#576684;border-radius:0 0 12px 12px}
 #pastimes button:focus-visible{outline-offset:-1px}
-#aside-line{position:absolute;z-index:3;left:22.5%;top:55%;pointer-events:none;border-radius:17px 17px 4px 17px;padding:11px 15px;max-width:min(24%,214px);box-shadow:0 4px 22px #41334e1c;font-size:.87rem;line-height:1.6;color:#594052;background:#fffbf8f0;backdrop-filter:blur(10px);text-wrap:pretty}
+#aside-line{position:absolute;z-index:3;left:23.5%;top:calc(6.5% + 56px);pointer-events:none;border-radius:17px 17px 4px 17px;padding:11px 14px;max-width:min(20.5%,184px);box-shadow:0 4px 22px #41334e1c;font-size:.87rem;line-height:1.6;color:#594052;background:#fffbf8ed;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);white-space:pre-line;text-wrap:balance;overflow-wrap:anywhere}
 #stage[data-active] #daily{background:#fff9f5f2;color:#98395b}
 #stage #touch[data-hover]:not([data-hover=air]):not(:active){cursor:pointer}
 #stage[data-active=offer] #discover[data-take]{color:#932853;background:#fff9f9}
 @media(min-width:801px) and (max-width:1200px){
   #interlude{left:17%;font-size:.81rem}
   #daily{min-height:37px;padding:0 10px}
-  #aside-line{left:15%;max-width:30%;font-size:.81rem}
+  #aside-line{left:17%;max-width:24%;font-size:.81rem;top:calc(6.5% + 49px);padding:9px 12px}
   #pastimes button{min-width:108px;padding-inline:8px}
 }
 @media(max-width:800px){
@@ -184,5 +184,8 @@ footer a{gap:6px}
   #pastimes{left:auto;right:0;grid-template-columns:auto auto;gap:2px}
   #pastimes button{min-width:99px;padding-inline:9px}
   #pastimes [data-daily="rest"]{grid-column:1/-1;justify-content:center}
-  #aside-line{left:4%;top:auto;bottom:22%;font-size:.74rem;line-height:1.52;padding:8px 10px;max-width:34%;border-radius:12px 12px 3px 12px}
+  #aside-line{left:auto;right:4.5%;top:calc(6% + 45px);font-size:.75rem;line-height:1.5;padding:8px 10px;max-width:min(27.5%,168px);border-radius:13px 13px 13px 3px}
+}
+@media(max-width:365px){
+  #aside-line{right:3.5%;max-width:28%;padding:7px 8px}
 }

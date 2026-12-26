@@ -74,6 +74,16 @@ window.wireDaily=api=>{
     if(owner)parent.postMessage({type:'action-playing',id},location.origin);
     translate();
   }
+  function affection(zone,wave){
+    // Let the hearts rise beside the plush to keep the bead eyes visible.
+    const side=zone.endsWith('-r')||zone==='cat'?1:-1;
+    const key=(wave?'paw-':'ear-')+(side>0?'r':'l');
+    const mark=m.targets.find(o=>o.name===key);
+    const dx=(canvas.getBoundingClientRect().left-stage.getBoundingClientRect().left)/stage.clientWidth;
+    const u=mark?mark.u+dx+side*mark.rx*1.9:.5+dx+side*.16;
+    const v=mark?mark.v+(wave?.024:.06):.68;
+    react(wave?'happy':'smile',u,v,'heart');
+  }
   function notify(type,d){
     if(type==='start'){active(d.id);if(['read','offer'].includes(mode))lastPaper=d.index}
     if(type==='end'){
@@ -82,19 +92,19 @@ window.wireDaily=api=>{
     }
     if(type==='offer'){
       take=d.index;translate();
-      say('帮你留了这篇，要看看吗？','I set this one aside for you.',4000);
+      say('这篇给你，\n要看看吗？','I set this one aside for you.',4000);
     }
     if(type==='page'){lastPaper=d.index}
     if(type==='take'){accept(d.index)}
-    if(type==='pet')react('smile',.56,.63,'heart');
-    if(type==='paw'){react('happy',.55,.72,'heart');say('小爪子也想和你打招呼。','A tiny paw says hello.')}
-    if(type==='caught'){setTimeout(()=>{if(mode==='game')say('咦，你什么时候来的？','Oh! How long have you been here?')},460)}
-    if(type==='excuse')say('我在……复习量子力学。','I was just… revising quantum mechanics.');
-    if(type==='sip')say(d.zone==='steam'?'还有点烫，慢慢喝。':'这一口有一点花香。',d.zone==='steam'?'Still steaming. Give it a moment.':'A little floral on the finish.');
+    if(type==='pet')affection(d.zone,false);
+    if(type==='paw'){affection(d.zone,true);say('小爪子也想\n和你打招呼。','A tiny paw says hello.')}
+    if(type==='caught'){setTimeout(()=>{if(mode==='game')say('咦？什么时候\n过来的呀？','Oh! How long have you been here?')},460)}
+    if(type==='excuse')say('我在复习……\n量子力学。','I was just… revising quantum mechanics.');
+    if(type==='sip')say(d.zone==='steam'?'还有点烫，\n慢慢喝。':'这一口有一点花香。',d.zone==='steam'?'Still steaming. Give it a moment.':'A little floral on the finish.');
     if(type==='brew'){
-      if(d.zone==='pot')say('绕小圈，水流再细一点。','Small circles. Keep the stream steady.');
-      if(d.zone==='filter')say('第一次手冲，这样闷蒸对吗？','My first pour-over. Is the bloom right?');
-      if(d.zone==='server')say('再等一小会儿，马上就好。','Just a few more drops.');
+      if(d.zone==='pot')say('慢慢绕圈，\n水流再细点。','Small circles. Keep the stream steady.');
+      if(d.zone==='filter')say('第一次手冲，\n闷蒸够了吗？','My first pour-over. Is it ready?');
+      if(d.zone==='server')say('再等一会儿，\n马上就好。','Just a few more drops.');
     }
   }
   function accept(i){
