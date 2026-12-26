@@ -51,26 +51,26 @@ window.profile = {
       code: 'https://github.com/li-peng-yu/FLARE-reproducibility'
     },
     {
-      key: 'Wei2026Intrinsic',
+      key: '6k4v-nbmr',
       topic: 'geometry',
       title: 'Intrinsic second-order nonlinear Hall effect from perturbation theory',
       authors: ['Zhi-Hao Wei', 'Xiao-Bin Qiang', 'Renjie Tong', 'Hai-Zhou Lu', 'X. C. Xie'],
       equal: 2,
-      year: 2026,
-      journal: 'Physical Review B',
-      volume: '114', issue: '29', pages: 'L291408',
+      year: 2026, month: 'Nov',
+      journal: 'Physical Review B', bibJournal: 'Phys. Rev. B',
+      volume: '114', issue: '29', pages: 'L291408', numpages: 6,
       doi: '10.1103/6k4v-nbmr',
       arxiv: '2611.22229'
     },
     {
-      key: 'Qiang2025Linear',
+      key: '71gt-mjjf',
       topic: 'transport',
       title: 'Linear magnetoresistance of two-dimensional massless Dirac fermions in the quantum limit',
       authors: ['Xiao-Bin Qiang', 'Han-Yi Xu', 'Ren-Jie Tong', 'Shuai Li', 'Zi-Xuan Gao', 'Peng-Lu Zhao', 'Hai-Zhou Lu'],
       equal: 3,
-      year: 2025,
-      journal: 'Physical Review B',
-      volume: '112', issue: '22', pages: '224208',
+      year: 2025, month: 'Dec',
+      journal: 'Physical Review B', bibJournal: 'Phys. Rev. B',
+      volume: '112', issue: '22', pages: '224208', numpages: 6,
       doi: '10.1103/71gt-mjjf',
       arxiv: '2512.13475'
     }

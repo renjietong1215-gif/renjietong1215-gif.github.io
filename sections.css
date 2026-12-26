@@ -164,8 +164,9 @@
   background: #fff;
   box-shadow: 0 28px 100px #1b254334;
 }
+#sections .citation[open] { display: flex; flex-direction: column; }
 #sections .citation::backdrop { background: #10234575; }
-#sections .cite-head, #sections .cite-tools { display: flex; align-items: center; justify-content: space-between; }
+#sections .cite-head, #sections .cite-tools { display: flex; flex: none; align-items: center; justify-content: space-between; }
 #sections .cite-head h3 { font-size: 1.55rem; }
 #sections .cite-close { width: 38px; height: 38px; display: grid; place-items: center; font-size: 1.2rem; }
 #sections .citation pre {
@@ -176,7 +177,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   border-radius: 8px;
-  max-height: 48vh;
+  min-height: 0;
   overflow: auto;
 }
 #sections .cite-tools { justify-content: end; flex-wrap: wrap; gap: 9px 20px; font-size: .94rem; }

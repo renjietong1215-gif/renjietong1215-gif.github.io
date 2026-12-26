@@ -48,7 +48,7 @@
     renderSections(lang);updateScroll();
   }
   $('language').onclick=()=>{
-    const section=ids.map($).reverse().find(el=>el.getBoundingClientRect().top<=110);
+    const section=$(currentSection());
     const old=section.getBoundingClientRect().top;
     lang=t('en','zh');preference('localStorage','rt-language',lang);translate();
     if(section.id!=='home')scrollBy({top:$(section.id).getBoundingClientRect().top-old,behavior:'instant'});
@@ -83,10 +83,16 @@
       [t('暂时不用','No thanks'),()=>{}]
     ]);
   }
+  function currentSection(bar=document.querySelector('header').offsetHeight){
+    if(scrollY+innerHeight>=document.documentElement.scrollHeight-3){
+      return location.hash==='#publications'&&$('publications').getBoundingClientRect().top>=-35?'publications':'about';
+    }
+    const threshold=bar+Math.max(90,innerHeight*.14);
+    return ids.filter(id=>$(id)?.getBoundingClientRect().top<=threshold).pop()||'home';
+  }
   function updateScroll(){
     const bar=document.querySelector('header').offsetHeight;
-    let active=ids.filter(id=>$(id)?.getBoundingClientRect().top<=bar+90).pop()||'home';
-    if(scrollY+innerHeight>=document.documentElement.scrollHeight-3)active=(location.hash==='#publications'&&$('publications').getBoundingClientRect().top>=-35)?'publications':'about';
+    const active=currentSection(bar);
     list('nav a').forEach(a=>{
       if(a.hash==='#'+active)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current');
     });

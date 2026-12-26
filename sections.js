@@ -19,23 +19,31 @@
     stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icons[id]}</svg>`;
   const link = (url, text) => `<a href="${escape(url)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
 
+  function bibName(author) {
+    const split = author.lastIndexOf(' ');
+    if (split < 0 || author.includes(',')) return author;
+    return author.slice(split + 1) + ', ' + author.slice(0, split);
+  }
+
   function bibtex(paper) {
-    const { key, authors, title, year, journal, volume, issue, pages, doi, arxiv, primaryClass, accepted } = paper;
-    const fields = {
-      title: '{' + title + '}',
-      author: authors.join(' and '),
-      journal, volume, number: issue, pages, year, doi
+    const { key, authors, title, year, month, journal, bibJournal, volume, issue,
+      pages, numpages, doi, arxiv, primaryClass, accepted } = paper;
+    const author = (paper.bibAuthors || authors.map(bibName)).join(' and ');
+    const aps = doi?.startsWith('10.1103/');
+    const fields = journal ? {
+      title, author, journal: bibJournal || journal, volume,
+      [aps ? 'issue' : 'number']: issue, pages, numpages, year, month,
+      publisher: aps ? 'American Physical Society' : paper.publisher,
+      doi, url: aps ? 'https://link.aps.org/doi/' + doi : paper.url
+    } : {
+      title: '{' + title + '}', author, year,
+      note: accepted && 'Accepted at ' + accepted,
+      eprint: arxiv, archivePrefix: arxiv && 'arXiv', primaryClass,
+      url: arxiv ? 'https://arxiv.org/abs/' + arxiv : paper.url
     };
-    if (!journal) {
-      fields.eprint = arxiv;
-      fields.archivePrefix = 'arXiv';
-      fields.primaryClass = primaryClass;
-      fields.url = 'https://arxiv.org/abs/' + arxiv;
-      if (accepted) fields.note = 'Accepted at ' + accepted;
-    }
     const lines = Object.entries(fields).filter(([, value]) => value)
       .map(([field, value]) => `  ${field} = {${value}}`);
-    return `@${journal ? 'article' : 'misc'}{${key},\n${lines.join(',\n')}\n}`;
+    return `@${journal ? 'article' : 'misc'}{${key},\n${lines.join(',\n')}\n}\n`;
   }
 
   let filter = '';
@@ -161,7 +169,7 @@
       pre.textContent = bibtex(paper);
       pre.scrollTop = 0;
       status.textContent = t('复制', 'Copy');
-      download.href = 'data:application/x-bibtex;charset=utf-8,' + encodeURIComponent(pre.textContent + '\n');
+      download.href = 'data:application/x-bibtex;charset=utf-8,' + encodeURIComponent(pre.textContent);
       download.download = paper.key + '.bib';
       if (!dialog.open) dialog.showModal();
     };
