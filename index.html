@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>Renjie Tong 佟仁杰 | SUSTech Physics</title>
+<meta name="description" content="佟仁杰，南方科技大学物理系。Renjie Tong studies quantum geometry, quantum transport and AI for physics at SUSTech.">
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="sections.css">
+<script src="appearance.js"></script>
+<script src="profile.js"></script>
+<script defer src="sections.js"></script>
+<script defer src="lib/three.min.js"></script>
+<script defer src="texture.js"></script>
+<script defer src="portrait.js"></script>
+<script defer src="weather.js"></script>
+<script defer src="site.js"></script>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="scholar" viewBox="0 0 24 24"><path d="m1 9 11-6 11 6-11 6z" fill="currentColor"/><path d="M5 13v4q7 5 14 0v-4l-7 3.8z" fill="currentColor"/><path d="M22 10v7"/></symbol>
+<symbol id="git" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 1A11 11 0 0 0 8.52 22.44c.55.1.75-.23.75-.53v-2c-3.06.68-3.7-1.29-3.7-1.29-.5-1.27-1.22-1.61-1.22-1.61-1-.68.07-.67.07-.67 1.1.08 1.68 1.13 1.68 1.13.98 1.69 2.57 1.2 3.2.92.1-.71.38-1.2.7-1.48-2.44-.28-5-1.22-5-5.44 0-1.21.42-2.2 1.13-2.98-.11-.28-.49-1.41.11-2.94 0 0 .93-.3 3.03 1.13a10.5 10.5 0 0 1 5.52 0c2.09-1.43 3.02-1.13 3.02-1.13.61 1.53.23 2.66.11 2.94a4.3 4.3 0 0 1 1.13 2.98c0 4.23-2.57 5.16-5.02 5.43.4.34.75 1.02.75 2.06v2.95c0 .3.2.64.76.53A11 11 0 0 0 12 1Z"/></symbol>
+<symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/></symbol>
+<symbol id="spark" viewBox="0 0 24 24"><path d="M10 3Q10 12 1 13Q10 13 10 22Q11 13 20 13Q11 12 10 3ZM19 2v6m-3-3h6"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="M12 21V4m-7 7 7-7 7 7"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 6v12m8-12v12" stroke-width="3.2"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M7 5v14l12-7Z" fill="currentColor"/></symbol>
+</svg>
+<a href="#research" class="skip" data-zh="跳至研究方向" data-en="Skip to research">跳至研究方向</a>
+<header>
+  <div class="wrap topbar">
+    <a href="#home" class="brand"><img src="favicon.svg" width="40" height="40" alt=""><span class="name">Renjie Tong</span></a>
+    <nav id="nav">
+      <a href="#home" data-zh="首页" data-en="Home" aria-current="location">首页</a>
+      <a href="#research" data-zh="研究方向" data-en="Research">研究方向</a>
+      <a href="#publications" data-zh="学术论文" data-en="Publications">学术论文</a>
+      <a href="#about" data-zh="关于我" data-en="About">关于我</a>
+    </nav>
+    <div class="switches">
+      <button id="language"><svg><use href="#globe"/></svg><span data-zh="English" data-en="中文">English</span></button>
+      <button id="menu" aria-expanded="false" aria-controls="nav" aria-label="导航"><svg viewBox="0 0 24 24"><path d="M2 7h20M2 17h20"/></svg></button>
+    </div>
+  </div>
+</header>
+<main>
+  <section id="home">
+    <div id="stage">
+      <div id="scenery"></div>
+      <canvas id="back"></canvas>
+      <canvas id="model"></canvas>
+      <canvas id="front"></canvas>
+      <button id="touch" aria-label="和她打招呼"></button>
+      <div class="tools">
+        <button id="discover"><svg><use href="#spark"/></svg><span data-zh="推荐一篇" data-en="Pick a paper">推荐一篇</span></button>
+        <button id="animation"><svg><use href="#pause"/></svg></button>
+      </div>
+      <aside class="bubble" id="greeting" hidden aria-live="polite"></aside>
+    </div>
+    <div class="wrap intro">
+      <div class="copy">
+        <p class="kicker" lang="en">Condensed Matter Theory</p>
+        <h1><span class="name">Renjie Tong</span><span lang="zh-CN" id="chinese">佟仁杰</span></h1>
+        <p id="school" data-zh="南方科技大学物理系" data-en="Department of Physics, SUSTech">南方科技大学物理系</p>
+        <p id="summary" data-zh="我研究量子几何与电子输运，也在探索如何用机器学习预测磁化动力学。" data-en="I study quantum geometry and electronic transport, and use machine learning to predict magnetization dynamics.">我研究量子几何与电子输运，也在探索如何用机器学习预测磁化动力学。</p>
+        <div class="social">
+          <a id="profile-scholar" href="https://scholar.google.com/citations?user=pbD45Y8AAAAJ&amp;hl=zh-CN" target="_blank" rel="noopener noreferrer"><svg><use href="#scholar"/></svg>Google Scholar</a>
+          <a id="profile-git" href="https://github.com/renjietong1215-gif" target="_blank" rel="noopener noreferrer"><svg><use href="#git"/></svg>GitHub</a>
+          <a id="email" hidden></a>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div id="sections"></div>
+</main>
+<footer class="wrap"><span>© <span id="year"></span> <span class="name">Renjie Tong</span></span><a href="#home"><span data-zh="回到顶部" data-en="Back to top">回到顶部</span><svg><use href="#up"/></svg></a></footer>
+<aside id="suggest" class="bubble" hidden aria-live="polite"></aside>
+<noscript>请启用 JavaScript 以查看论文和互动场景。Please enable JavaScript for publications and the interactive portrait.</noscript>
+</body>
+</html>
