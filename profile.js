@@ -1,5 +1,5 @@
 // 个人资料与成果。改动文字后刷新网页即可预览。
-// 研究方向的 id 对应论文的 topic。equal 表示作者名单中前几人共同贡献。
+// 研究方向的 id 对应论文的 topic。equal 控制主页在前几位作者姓名后显示共同贡献星号。
 window.profile = {
   name: 'Renjie Tong',
   zhName: '佟仁杰',
@@ -43,7 +43,7 @@ window.profile = {
       topic: 'ai',
       title: 'FLARE: Flow Matching with Local Axis-Angle Representations for Stochastic Micromagnetic Evolution',
       authors: ['Pengyu Li', 'Renjie Tong', 'Xuanlue Jiang', 'Jianmin Li', 'Yuanyuan Zhou'],
-      equal: 4,
+      equal: 2,
       year: 2026,
       accepted: 'ICLR 2027',
       arxiv: '2609.34070',
