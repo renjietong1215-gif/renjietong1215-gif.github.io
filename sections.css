@@ -143,6 +143,7 @@
 }
 #sections .bio-block { display: grid; grid-template-columns: 1.6fr 1fr; gap: 8%; }
 #sections .bio-block > p { font-size: 1.1rem; line-height: 1.85; text-wrap: pretty; }
+#sections .bio-block > p:only-child { grid-column: 1 / -1; max-width: 52em; text-wrap: balance; }
 #sections .talks { border-left: 1px solid var(--line); padding-left: clamp(25px, 4vw, 57px); }
 #sections .talks h3 { font: 600 .9rem/1.5 var(--sans); letter-spacing: .04em; }
 #sections .talks a { font-size: 1rem; }

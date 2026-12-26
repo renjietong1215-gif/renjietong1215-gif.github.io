@@ -10,7 +10,7 @@ window.profile = {
   topics: [
     {
       id: 'geometry',
-      title: { zh: '量子几何', en: 'Quantum geometry' },
+      title: { zh: '量子几何', en: 'Quantum Geometry' },
       image: 'assets/bands.svg',
       intro: {
         zh: '布洛赫电子的量子几何如何影响霍尔电流？我用微扰理论研究电场引起的二阶霍尔响应。',
@@ -19,7 +19,7 @@ window.profile = {
     },
     {
       id: 'ai',
-      title: { zh: 'AI for Physics', en: 'AI for physics' },
+      title: { zh: 'AI for Physics', en: 'AI for Physics' },
       image: 'assets/spin.svg',
       intro: {
         zh: '热涨落让同一磁体从相同初态走向不同终态。能否用流匹配直接预测终态分布？',
@@ -28,7 +28,7 @@ window.profile = {
     },
     {
       id: 'transport',
-      title: { zh: '凝聚态理论', en: 'Condensed matter theory' },
+      title: { zh: '量子输运', en: 'Quantum Transport' },
       image: 'assets/transport.svg',
       intro: {
         zh: '强磁场下，石墨烯为何表现出线性磁阻？我研究杂质散射在量子极限下的作用。',
@@ -77,16 +77,10 @@ window.profile = {
   ],
 
   bio: {
-    zh: '我是佟仁杰，南方科技大学物理系 2024 级本科生。我从凝聚态理论出发，研究量子几何与电子输运，也在探索如何用机器学习模拟磁化动力学。',
-    en: 'I’m Renjie Tong, an undergraduate in the Department of Physics at Southern University of Science and Technology. I study quantum geometry and electronic transport. I also use machine learning to simulate magnetization dynamics.'
+    zh: '我是佟仁杰，南方科技大学物理系 2024 级本科生。我从凝聚态理论出发，研究量子几何与量子输运，也在探索如何用机器学习模拟磁化动力学。',
+    en: 'I’m Renjie Tong, an undergraduate in the Department of Physics at Southern University of Science and Technology. I study quantum geometry and quantum transport. I also use machine learning to simulate magnetization dynamics.'
   },
 
-  talks: [
-    {
-      title: { zh: '量子几何简介', en: 'A Brief Introduction to Quantum Geometry' },
-      event: { zh: '南科大数理学社冬季研讨会', en: 'SUSTech CMP Winter Workshop' },
-      date: '2025-01-13',
-      url: 'https://sustech-cmp.github.io/workshop/2025-winter/#15-a-brief-introduction-to-quantum-geometry---renjie-tong-佟仁杰'
-    }
-  ]
+  // 此列表为空时，网站自动隐藏报告栏。
+  talks: []
 };
