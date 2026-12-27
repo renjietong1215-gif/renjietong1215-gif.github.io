@@ -140,7 +140,7 @@
     }
     function tap(a,z){
       if(z!=='cup'&&z!=='steam')return false;
-      if(a.t>6.9&&a.t-(a.state.second??-50)>4.71){a.state.second=a.t;a.length=max(a.length,a.t+6)}
+      if(!a.lowering&&a.t>6.9&&a.t-(a.state.second??-50)>4.71){a.state.second=a.t;a.length=max(a.length,a.t+6)}
       a.emit('sip',{zone:z});return true;
     }
     return {pose,place,tap};
@@ -292,7 +292,7 @@
     }
     function tap(a,z){
       if(!['pot','filter','server'].includes(z))return false;
-      if(z==='filter'&&a.t-(a.state.check??-50)>4.09&&!(a.t>4&&a.t<7.3)){
+      if(!a.lowering&&z==='filter'&&a.t-(a.state.check??-50)>4.09&&!(a.t>4&&a.t<7.3)){
         a.state.check=a.t;a.length=max(a.length,a.t+9.18);
       }
       a.emit('brew',{zone:z});return true;

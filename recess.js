@@ -142,17 +142,18 @@ window.gameScene=(S,parent,hands)=>{
     game.needsUpdate=true;
   }
   function enter(a){a.state.frame=-1}
+  const putAway=11.39;
   function detect(a){
-    if(a.state.noticed||a.end!==null||a.t>a.length-1.6)return;
+    if(a.state.noticed||a.end!==null||a.t>=putAway)return false;
     const start=max(1.39,a.t);
     a.state.caught=start;a.state.noticed=true;a.length=start+6.38;
-    a.emit('caught',{});
+    a.emit('caught',{});return true;
   }
   function pose(a){
     const {t,state:m,active:z,over}=a;
     if(z==='game'&&over>.49&&t>1.38)detect(a);
     // Finishing a game alone is quiet. Only a visitor can catch her out.
-    const e=m.elapsed=t-(m.caught??11.39);
+    const e=m.elapsed=t-(m.caught??putAway);
     m.fold=smooth(.39,1.02,e);
     m.release=smooth(.09,.44,e);
     m.drop=smooth(.34,1.36,e);
@@ -163,7 +164,7 @@ window.gameScene=(S,parent,hands)=>{
     const head=m.noticed?windowed(e,.106,.35,.51,.92):0;
     const blush=m.noticed?windowed(e,.45,1.34,3.28,5.21):0;
     const reach=m.noticed?windowed(e,.77,1.44,1.63,2.47):0;
-    const play=1-smooth(.03,.24,e),at=min(t,m.caught??11.39);
+    const play=1-smooth(.03,.24,e),at=min(t,m.caught??putAway);
     const aim=.35*sin((at-.06)*2)+.074*cos(at*3.7);
     const leanIn=windowed(t,2.4,3.9,5.1,6.42)*play;
     return {look:(.37+.33*aim*play+.47*reach)*(1-head),gazeX:(.22+aim*play+.68*reach)*(1-peek),
@@ -176,7 +177,7 @@ window.gameScene=(S,parent,hands)=>{
   function place(a,mark){
     const {state:m,t,w}=a;
     const {fold,drop,settle,release,hide:g,elapsed:e}=m;
-    const at=min(t,(m.caught??11.39)+.12),f=floor(at*15),motion=1-release;
+    const at=min(t,(m.caught??putAway)+.12),f=floor(at*15),motion=1-release;
     if(m.frame!==f){screen(at,m.noticed);m.frame=f}
     const station=drop*(m.noticed?1:.54);
     const pitch=.014+.018*cos(1.64*t)*motion+.40*station+.27*settle;
@@ -231,7 +232,7 @@ window.gameScene=(S,parent,hands)=>{
   }
   function tap(a,z){
     if(!a.state.noticed&&['game','face','cheek-l','cheek-r','eye-l','eye-r'].includes(z)){
-      detect(a);return true;
+      return detect(a);
     }
     if(z==='decoy'){a.emit('excuse',{});return true}
     return false;

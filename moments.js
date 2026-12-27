@@ -71,7 +71,11 @@ window.makeMoments=options=>{
     // The eyes find the object before it comes up. Keep the camera locked,
     // and let the gaze linger until after the wrists have lowered.
     const release=a.end===null?1:1-smooth(a.end,a.end+.46,now);
-    const held=windowed(a.t,.23,1.46,a.length-1.63,a.length-.27)*release;
+    const lowerAt=a.length-1.63;
+    // Extending the duration after lowering starts would restore a full grip
+    // in one frame. Late taps can still acknowledge the visitor.
+    a.lowering=a.end!==null||a.t>=lowerAt;
+    const held=windowed(a.t,.23,1.46,lowerAt,a.length-.27)*release;
     const gaze=windowed(a.t,0,.67,a.length-.82,a.length)*release;
     const body=windowed(a.t,.09,1.09,a.length-1.12,a.length)*release;
     a.w=held;

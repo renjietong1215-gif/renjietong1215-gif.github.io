@@ -187,11 +187,11 @@ window.plushScene=(S,parent,hands)=>{
   function tap(a,z){
     const m=a.state;
     if(z.startsWith('ear-')||z==='chin'){
-      if(a.w>.98)a.length=max(a.length,a.t+3.65);
+      if(!a.lowering&&a.w>.98)a.length=max(a.length,a.t+3.65);
       m.lock=z;m.until=a.t+2.8;a.emit('pet',{zone:z});return true;
     }
     if(z.startsWith('paw-')||z==='cat'){
-      if(a.w>.98)a.length=max(a.length,a.t+2.7);
+      if(!a.lowering&&a.w>.98)a.length=max(a.length,a.t+2.7);
       m.wave=a.t;m.paw=z==='paw-r'?1:0;a.emit('paw',{zone:z});return true;
     }
     return false;
