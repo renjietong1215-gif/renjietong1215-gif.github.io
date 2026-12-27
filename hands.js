@@ -131,6 +131,9 @@ window.makeHands=S=>{
     return {obj,rows};
   }
   const wrists=[-132,94,-53];
+  // With a controller the forearm is pronated and its load seats in the
+  // heel of the hand. The wrist stays behind and below the knuckles.
+  const playerWrist=[-119,110,33];
   const owned={};
   // One indexed skin wraps the wrist, metacarpals, four webs and the digits.
   // Each web shares its last dorsal vertex with the palmar side. Branching here
@@ -166,8 +169,9 @@ window.makeHands=S=>{
       }
       return p;
     }
-    const wrist=P(...wrists);
-    const tangent=P(20,-30,14).normalize();
+    const pad=hand.name==='Gesture pad';
+    const wrist=P(...(pad?playerWrist:wrists));
+    const tangent=P(20,-30,pad?-15:14).normalize();
     const wide=tangent.clone().cross(P(0,0,1)).normalize();
     const up=wide.clone().cross(tangent).normalize();
     const n=20;
@@ -187,9 +191,9 @@ window.makeHands=S=>{
       return new T.CatmullRomCurve3([
         first,
         first.clone().addScaledVector(tangent,18),
-        P(-108+31*c-6*s,59+31*c+7*s,-36+33*s),
-        P(-89+20*c-4*s,33+45*c+5*s,-20+34*s),
-        P(-71+9*c-7*f*f-s,12+53*(.62*c+.38*f),-12+30*(.57*s+.43*height)),
+        P((pad?-103:-108)+31*c-6*s,(pad?77:59)+31*c+7*s,(pad?19:-36)+33*s),
+        P(-89+20*c-4*s,(pad?46:33)+45*c+5*s,(pad?8:-20)+34*s),
+        P(-71+9*c-7*f*f-s,(pad?21:12)+53*(.62*c+.38*f),(pad?-2:-12)+30*(.57*s+.43*height)),
         root,edge.lerp(end,.19),end
       ],false,'catmullrom',.38);
     });
@@ -228,7 +232,8 @@ window.makeHands=S=>{
   }
   function sculpt(shape){
     const hand=new T.Group();hand.name='Gesture '+shape;
-    const touch=shape==='scratch', book=shape==='page', game=shape==='keys', support=shape==='cradle';
+    const pad=shape==='pad',binding=shape==='binding',holding=shape==='margin',turn=shape==='turn';
+    const touch=shape==='scratch',book=shape==='page'||shape==='resting'||binding||holding,game=shape==='keys',support=shape==='cradle';
     const fist=shape==='handle';
     const bend=touch?0:book?.16:game?.52:fist?1:support?.22:.46;
     const specs=[];
@@ -249,11 +254,11 @@ window.makeHands=S=>{
     for(let j=0;j<4;j++){
       const x=[-34,-22,-27,-43][j], y=[-39,-12,15,39][j], z=[-4,0,-2,-9][j];
       const length=[122,124,111,95][j],size=[.91,.98,.91,.79][j],spread=[-.122,-.076,-.03,.074][j];
-      const r=touch&&j>=2?1:touch?.06:bend;
+      const r=pad?[.18,.24,.35,.46][j]:turn?[.11,.54,.84,.95][j]:binding?[.16,.1,.21,.43][j]:holding?[.18,.17,.24,.36][j]:touch&&j>=2?1:touch?.06:bend;
       const L=length*(touch&&j>=2?.46:mix(1,.59,r));
       const d=touch&&j<2?(j===0?-.3:-.24):fist?-.11:book?-.24:support?-.01:-.2;
-      const sy=d+spread*.77;
-      const curve=touch&&j<2?31:book?1:game?68:fist?65-5*j:84*r;
+      const sy=d+spread*(binding?1.06:.77)+(turn&&j>0?.18:0);
+      const curve=pad?[4,4,4,9][j]:turn?[12,44,65,71][j]:binding?[3,1,3,11][j]:holding?[5,5,5,6][j]:touch&&j<2?31:book?1:game?68:fist?65-5*j:84*r;
       const roll=touch&&j>=2?8:touch&&j<2?12:book?8:fist?6:10-j;
       const route=[
         [x-22,y+8,z-3,15,14,.16],[x,y,z,16,14,.43],
@@ -268,12 +273,44 @@ window.makeHands=S=>{
       specs.push(finger(fingers[j],route,size,size));
     }
     const top=book?-61:game?-83:support?-74:fist?-76:-73;
-    finger('Thumb',[
+    // Opposition changes with the grip. The distal pad sits on the inside
+    // of the page block, leaving four fingers on the cloth outside.
+    let thumb=[
       [-101,44,-34,14,15,.16],[-92,5,-42,27,26],[-78,-26,-45,23,21,.1],
       [-61,-45,-45,19,18,.22],[-42,top+22,-46,17,16,.34],
       [-22,top+9,-48,16,15,.16],[-8,top+3,-46,14.2,13,.28],
       [1,top,-45,10,10,.45],[5,top+1,-44,1,1,.47]
-    ],1,1.17);
+    ];
+    if(holding||binding){
+      thumb=[
+        [-101,44,-34,14,15,.16],[-92,5,-42,26,24],[-88,-21,-59,22,21,.1],
+        [-72,-37,-70,19,18,.22],[-49,-44,-75,17,16,.34],
+        [-25,-50,-77,16,15,.16],[-6,-54,-77,14.2,13,.28],
+        [6,-57,-77,10,10,.45],[12,-58,-76,1,1,.47]
+      ];
+      if(binding)for(let i=2;i<thumb.length;i++){
+        const f=smooth(1,7,i);
+        thumb[i][0]-=f*21;thumb[i][1]-=f*24;thumb[i][2]-=f*15;
+      }
+    }
+    if(turn)thumb=[
+      [-101,44,-34,14,15,.16],[-90,4,-40,26,24],[-72,-18,-48,22,20,.11],
+      [-44,-36,-46,19,18,.22],[-18,-45,-42,17,16,.34],[2,-55,-36,15,14,.16],
+      [18,-61,-30,14,13,.28],[26,-63,-29,10,10,.45],[32,-65,-28,1,1,.47]
+    ];
+    if(pad)thumb=[
+      [-90,54,0,15,14,.16],[-79,22,-28,25,24],[-65,-6,-65,23,22,.1],
+      [-54,-22,-84,19,19,.22],[-24,-28,-89,18,17,.34],
+      [1,-30,-91,17,16,.16],[21,-29,-89,15,14,.28],
+      [32,-27,-86,10,10,.45],[37,-26,-83,1,1,.47]
+    ];
+    if(shape==='resting')thumb=[
+      [-101,44,-34,14,15,.16],[-100,12,-29,25,24],[-98,-16,-27,21,20,.1],
+      [-90,-41,-24,19,18,.22],[-76,-55,-21,17,16,.34],
+      [-65,-66,-17,16,15,.16],[-53,-76,-14,14.2,13,.28],
+      [-46,-82,-14,10,10,.45],[-42,-87,-14,1,1,.47]
+    ];
+    finger('Thumb',thumb,1,1.17);
     return {hand,specs,...joinDigits(hand,specs)};
   }
   function makeArm(side){
@@ -287,10 +324,11 @@ window.makeHands=S=>{
     const forePos=limbMesh.geometry.attributes.position;
     const ox=P(),oy=P(),oz=P(),vec=P(),curve=new T.CubicBezierCurve3();
     limbMesh.frustumCulled=false;
+    let playing=0;
     function alignArm(wrist,far,scale,inside=false){
       const B=P(...wrist),D=P(...far);
       cross.copy(table.matrixWorld).invert().multiply(mirror.matrixWorld);
-      const along=P(-20,30,-14).transformDirection(cross);
+      const along=P(-20,30,mix(-14,15,playing)).transformDirection(cross);
       const length=B.distanceTo(D);
       const tangent=Math.min(length*.32,98);
       curve.v0.copy(B);curve.v1.copy(B).addScaledVector(along,tangent);
@@ -421,6 +459,9 @@ window.makeHands=S=>{
         base.mix={nails,dest:dest.g.attributes.position.array,thumb,nail,end:dest.hand.getObjectByName('Thumb nail'),
           initial:nail.position.clone(),orient:nail.quaternion.clone()};
       }
+      const angle=base.specs[0].pivot.rotation.y;
+      if(base.mix.previous===f&&base.mix.angle===angle)return;
+      base.mix.previous=f;base.mix.angle=angle;
       const pos=base.geometry.attributes.position;
       const {nails,dest,thumb,nail,end:thumbEnd,initial,orient}=base.mix;
       thumb.morphTargetInfluences[0]=f;
@@ -457,7 +498,7 @@ window.makeHands=S=>{
       styles[pose].hand.visible=true;
       which=pose;
     }
-    function place({pose='hold',at,rot=[0,0,0],scale=.94,bend=0,elbow=null,touch=false,to=null,curl=0}){
+    function place({pose='hold',at,rot=[0,0,0],scale=.94,bend=0,elbow=null,touch=false,to=null,curl=0,basis=null,press=0,pinch=null}){
       mount.visible=true;select(pose);
       const current=readOutfit()||'knit';
       const [base,accent,type]=wardrobe[current]||wardrobe.knit,long=type!=='lace';
@@ -474,26 +515,35 @@ window.makeHands=S=>{
         entry.pivot.rotation.set(j<2?bend*.14:0,j<2?bend*(j?.93:1.23):0,j<2?-(j===0?.41:.51)*bend:0,'ZYX');
       }
       transition(pose,to,curl);
+      if(pose==='pad')styles[pose].hand.getObjectByName('Thumb joint').rotation.y=-press*.054;
       palm.scale.setScalar(scale);
-      rotate(palm,...rot);set(palm,...at);
-      if(touch){
+      rotate(palm,...rot);
+      if(basis){
+        const relative=mount.getWorldQuaternion(new T.Quaternion()).invert().multiply(basis.getWorldQuaternion(new T.Quaternion()));
+        palm.quaternion.premultiply(relative);
+      }
+      set(palm,...at);
+      if(touch||pinch){
         const finger=specs[0];
-        const p=local(finger.pivot,...finger.tip);
-        palm.position.add(P(...at).sub(P(...p)));
+        const tip=P(...local(finger.pivot,...finger.tip));
+        const delta=P(...(pinch?.at||at)).sub(tip);
+        if(pinch)delta.multiplyScalar(pinch.weight).add(P(...pinch.offset));
+        palm.position.add(delta);
       }
       const tips=specs.map(({pivot,tip})=>local(pivot,...tip));
       S.contact(side,local(mirror,-50,5,0),tips);
-      let wrist=local(mirror,...wrists);
+      playing=pose==='pad'?1-curl:0;
+      const wrist=local(mirror,...wrists.map((v,i)=>mix(v,playerWrist[i],playing)));
       const far=elbow||[side<0?300:1040,1370,210];
       const start=P(...wrist),end=P(...far);
       const len=max(31,start.distanceTo(end));
       const dir=end.clone().sub(start).normalize();
       const extra=start.clone();
-      const atCuff=start.clone().addScaledVector(dir,long?-17:31);
+      const atCuff=start.clone().addScaledVector(dir,long?16:31);
       forearm.position.copy(extra.add(end).multiplyScalar(.5));
       forearm.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),dir);
       if(long){
-        alignArm(wrist,coord(start.clone().addScaledVector(dir,61)),scale,true);
+        alignArm(wrist,coord(start.clone().addScaledVector(dir,92)),scale,true);
       }else{
         const path=alignArm(wrist,far,scale);
         atCuff.copy(path.getPoint(.093));dir.copy(path.getTangent(.093));

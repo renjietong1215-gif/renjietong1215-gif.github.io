@@ -112,33 +112,39 @@ window.plushScene=(S,parent,hands)=>{
     const natural=windowed(t,4.1,5.02,7.2,8.12)+windowed(t,10.1,11.1,12.5,13.4);
     const pinned=t<(m.until||0);
     const target=pinned?m.lock:mouse?z:natural>.49?(t<9?'ear-l':'ear-r'):'chin';
-    const cheer=windowed(t,2.03,2.65,3.1,3.73)+windowed(t,8.17,8.58,9.12,9.63);
+    const nestle=windowed(t,6.7,8.19,9.07,10.3);
     const wave=windowed(t-(m.wave??-50),0,.32,1.16,1.77);
     m.waveAmt=wave;
     const left=target==='ear-l',right=target==='ear-r';
     m.upL=follow(a,'earLeft',left?1:0,4.9);
     m.upR=follow(a,'earRight',right?1:0,4.9);
     m.swap=follow(a,'swapHand',right?1:0,4.75);
-    const rhythm=.51+.49*sin(12.15*t+.65*sin(t*2.55));
+    // Scratch in two or three small strokes, then rest a fingertip on the pile.
+    const strokes=max(windowed(t,1.76,2.02,3.51,3.81),windowed(t,5.04,5.31,6.51,6.91),
+      windowed(t,8.33,8.65,9.44,9.81),windowed(t,11.11,11.43,12.51,12.91));
+    const busy=follow(a,'prompt',mouse||pinned?1:0,7);
+    const rhythm=.49+max(strokes,busy)*.464*sin(11.08*t+.62*sin(t*2.35));
     m.stroke=rhythm;
     m.squeeze=clamp(windowed(t,1.17,1.6,6.8,7.45)+windowed(t,7.47,8.05,13.7,14.45)+wave*.38);
-    return {look:-.18+.18*m.upR,down:.9-.7*wave,gazeX:-.27-.46*m.upL+.64*m.upR,
-      lean:.052+.025*sin(t*1.37),neck:.028,tilt:-.045-.046*cheer+.057*m.upR,
-      spine:-.015*sin(t*1.17),smile:.55+.41*cheer+.25*wave,squint:cheer*.97,brow:.28*wave};
+    m.nestle=nestle;
+    return {look:.33-.37*m.upL+.28*m.upR-.18*wave,down:.91-.32*wave,
+      focus:.87-.29*wave,gazeY:.978-.1*(m.upL+m.upR)-.21*wave,gazeX:.25-.56*m.upL+.49*m.upR,
+      lean:.064+.033*nestle,neck:.154+.04*nestle-.024*wave,tilt:-.09-.041*nestle+.028*m.upR,
+      torso:.041,spine:-.028-.016*nestle,shift:12+6*nestle,
+      smile:.24+.19*nestle+.24*wave,close:.63*windowed(t,7.67,8.12,8.38,8.94),brow:.19*wave};
   }
   function place(a,mark){
     const {t,state:m}=a;
     const {upL,upR,swap,stroke,squeeze,waveAmt:wave}=m;
-    const swing=sin(t*1.59);
+    const swing=.63*sin(t*.81)+.37*cos(1.37*t);
     gleam.value=.08+.46*Math.pow(max(0,cos(t*2.56)),8)+wave*.51;
     flush.value=clamp(.12+.39*squeeze*(upL+upR)+.72*wave);
-    const w=windowed(t,1.3,2.32,3.24,4.01)+windowed(t,7.85,8.82,9.63,10.19);
-    const height=791-23*w+7*sin(t*1.5)-8*stroke*squeeze;
-    set(toy,693+16*swing,height,529);
+    const height=828-28*m.nestle+4*sin(t*1.5)-3*stroke*squeeze;
+    set(toy,749-18*m.nestle+7*swing,height,501-16*m.nestle);
     toy.scale.setScalar(.486);
-    rotate(toy,.035*sin(t*2.1),.044*swing,.044*swing+.046);
-    neck.rotation.set(-.042-.028*stroke*squeeze,.057*swing,-.023+.069*upL-.075*upR-.043*cos(t*2)+squeeze*.013*sin(12.15*t));
-    charm.rotation.z=.18*swing+.037*sin(t*8);
+    rotate(toy,-.147+.018*sin(t*1.65),-.139+.043*swing,.114+.045*m.nestle+.022*swing);
+    neck.rotation.set(-.042-.028*stroke*squeeze,.057*swing,-.023+.069*upL-.075*upR-.019*cos(t*1.41)+squeeze*.025*(stroke-.5));
+    charm.rotation.z=.116*swing+.028*sin(t*3.7);
     tail.rotation.z=-.05*sin(t*3)-.044*wave;
     for(const [i,arm] of arms.entries()){
       const sign=i===0?-1:1;

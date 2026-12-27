@@ -228,6 +228,7 @@
       const st=girl.state,k=1-Math.exp(-dt*6);
       if(!paused&&look.motion){
         daily?.tick();
+        st.interest=((now<quietAt||press)?1:0)*k+(st.interest||0)*(1-k);
         const glance=1-Math.exp(-dt*14);
         st.gazeX+=(x-st.gazeX)*glance;st.gazeY+=(y-st.gazeY)*glance;
         st.x+=(st.gazeX-st.x)*k;st.y+=(st.gazeY-st.y)*k;st.age+=dt;
@@ -287,7 +288,8 @@
       if(e.target===touch&&e.pointerType!=='touch')daily.move(u,v);else daily.move(-1,-1);
     }
     x=Math.tanh((u-(innerWidth>800?.56:.5))*2.1);y=Math.tanh((v-.335)*1.75);
-    quietAt=performance.now()+2700;
+    if(press||e.target===touch)quietAt=performance.now()+1650;
+    else{x=0;y=0;quietAt=0}
     if(!paused&&look.petals&&prev&&u>=0&&u<=1&&v>=0&&v<=1)weather.wind(u,v,clamp(u-prev[0],-.06,.06),clamp(v-prev[1],-.06,.06));
     prev=[u,v];
     if(press&&press.id===e.pointerId){

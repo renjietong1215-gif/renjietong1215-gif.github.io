@@ -184,8 +184,14 @@ footer a{gap:6px}
   #pastimes{left:auto;right:0;grid-template-columns:auto auto;gap:2px}
   #pastimes button{min-width:99px;padding-inline:9px}
   #pastimes [data-daily="rest"]{grid-column:1/-1;justify-content:center}
-  #aside-line{left:auto;right:4.5%;top:calc(6% + 45px);font-size:.75rem;line-height:1.5;padding:8px 10px;max-width:min(27.5%,168px);border-radius:13px 13px 13px 3px}
+  #aside-line{left:4.5%;right:auto;top:calc(6% + 45px);font-size:.75rem;line-height:1.5;padding:8px 10px;max-width:min(27.5%,168px);border-radius:13px 13px 3px 13px}
 }
 @media(max-width:365px){
-  #aside-line{right:3.5%;max-width:28%;padding:7px 8px}
+  #aside-line{left:3.5%;max-width:27%;padding:7px 8px}
+}
+/* Keep the fingertips clear of the recommendation button on a narrow stage. */
+@media(max-width:490px),(min-width:801px) and (max-width:1200px){
+  #stage:is([data-active=read],[data-active=game],[data-active=cat],[data-active=brew]) #discover{width:39px;height:39px;padding:0}
+  #stage:is([data-active=read],[data-active=game],[data-active=cat],[data-active=brew]) #discover span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+  #stage:is([data-active=read],[data-active=game],[data-active=cat],[data-active=brew]) #discover svg{width:18px;height:18px}
 }

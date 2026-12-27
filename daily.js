@@ -9,14 +9,14 @@ window.wireDaily=api=>{
     cat:['cat','陪猫猫玩','Pet the cat'],
     brew:['pour','手冲咖啡','Pour-over'],
     sip:['cup','尝一口','Coffee break'],
-    read:['book','读论文','Read papers'],
+    read:['book','读书','Read a book'],
     offer:['letter','递篇论文','Get a paper'],
     game:['console','偷偷玩游戏','Play a game'],
     rest:['back-home','回到窗边','By the window']
   };
   const rotation=['cat','read','brew','sip','offer','game'];
   const owner=location.hostname==='127.0.0.1'&&location.pathname.startsWith('/preview/')&&window!==window.parent;
-  let mode='',take=-1,autoAt=13,idx=0,tip=0,hover='',at=0,lastTip=-30,lastPaper=-1,lastHello=0;
+  let mode='',take=-1,autoAt=13,idx=0,tip=0,hover='',at=0,lastTip=-30,lastPaper=-1,bookmark=0,lastHello=0;
   let hoverAck=false,temporarilyPlaying=false;
   // A shared link can open a public activity once. Appearance is never read
   // from the URL, and the normal visibility and reduced-motion rules apply.
@@ -53,7 +53,9 @@ window.wireDaily=api=>{
     }
     label.textContent=take<0?t('推荐一篇','Pick a paper'):t('接过论文','Take paper');
     pick.toggleAttribute('data-take',take>=0);
-    pick.querySelector('use').setAttribute('href',take<0?'#spark':'#m-letter');
+    const activePaper=['read','game','cat','brew'].includes(mode);
+    pick.querySelector('use').setAttribute('href',take>=0?'#m-letter':activePaper?'#m-pick':'#spark');
+    pick.title=take<0?t('推荐一篇论文','Pick a paper'):t('接过论文','Take paper');
     touch.setAttribute('aria-label',t('与她互动。左右键转动，回车打招呼。可在她的日常中选择动作。','Use the left and right arrows to turn, Enter to greet, or Moments to choose an activity.'));
     touch.removeAttribute('title');
     clear();
@@ -85,7 +87,7 @@ window.wireDaily=api=>{
     react(wave?'happy':'smile',u,v,'heart');
   }
   function notify(type,d){
-    if(type==='start'){active(d.id);if(['read','offer'].includes(mode))lastPaper=d.index}
+    if(type==='start'){active(d.id);if(d.id==='offer')lastPaper=d.index}
     if(type==='end'){
       active('');autoAt=time()+16+Math.random()*10;
       queueMicrotask(()=>{if(!m.current&&temporarilyPlaying){temporarilyPlaying=false;restore()}});
@@ -94,7 +96,7 @@ window.wireDaily=api=>{
       take=d.index;translate();
       say('这篇给你，\n要看看吗？','I set this one aside for you.',4000);
     }
-    if(type==='page'){lastPaper=d.index}
+    if(type==='page')bookmark=d.index;
     if(type==='take'){accept(d.index)}
     if(type==='pet')affection(d.zone,false);
     if(type==='paw'){affection(d.zone,true);say('小爪子也想\n和你打招呼。','A tiny paw says hello.')}
@@ -119,9 +121,9 @@ window.wireDaily=api=>{
     }
     if(user&&resume())temporarilyPlaying=true;
     const count=profile.papers.length;
-    if(!count&&['read','offer','game'].includes(id))return;
-    let paper=id==='offer'&&mode==='read'?m.paper:(lastPaper+1)%Math.max(1,count);
-    m.play(id,paper,user);
+    if(!count&&id==='offer')return;
+    const index=id==='read'?bookmark:id==='offer'?(lastPaper+1)%count:0;
+    m.play(id,index,user);
     autoAt=time()+30;
   }
   chooser.onclick=e=>{
@@ -160,7 +162,8 @@ window.wireDaily=api=>{
     'pin':['点发夹，看看今天的穿搭。','Tap the clip for today’s look.'],
     'gem':['点一下吊坠，挑篇论文吧。','Tap the pendant for a paper.'],
     'paw-l':['碰一下小爪子。','Tap a paw.'],'paw-r':['碰一下小爪子。','Tap a paw.'],
-    'page-r':['点书页，翻到下一篇。','Tap the page to turn it.'],
+    'page-l':['《量子输运》\n上一页','Quantum Transport · Back'],
+    'page-r':['《量子输运》\n下一页','Quantum Transport · Next'],
     'filter':['看看咖啡粉鼓起来了吗？','Is the coffee blooming?']
   };
   function tick(){

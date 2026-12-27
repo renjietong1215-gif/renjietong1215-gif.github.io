@@ -115,20 +115,23 @@
       const sip=max(windowed(t,3.78,4.73,5.48,6.14),windowed(extra,1.53,2.31,2.71,3.16));
       const enjoy=max(windowed(t,5.58,6.67,7.53,8.68),windowed(extra,2.82,3.53,4.03,4.9));
       m.lift=lift;m.sip=sip;m.enjoy=enjoy;
-      return {down:.51+.42*lift-.97*enjoy,look:-.24*(1-lift),
-        lean:.035+.047*lift,neck:.042*lift-.061*sip,tilt:-.024+.031*enjoy,
-        close:.98*max(windowed(t,3.73,4.25,5.63,6.41),windowed(extra,1.58,1.99,2.84,3.41)),
-        smile:.29*(1-lift)+.68*enjoy,squint:.51*enjoy,brow:.1+.29*enjoy};
+      const windowLook=max(windowed(t,6.09,7.21,8.93,10.03),windowed(extra,3.15,3.88,4.77,5.46))*(1-sip);
+      return {down:.89*(1-windowLook),look:.29-.22*lift-.94*windowLook,
+        focus:(.86-.23*lift)*(1-windowLook),gazeY:.92-.89*windowLook,gazeX:.38-.28*lift-1.23*windowLook,
+        torso:.027-.064*windowLook,shift:11-15*windowLook,
+        lean:.041+.045*lift,neck:.123*(1-lift)*(1-windowLook)+.021*lift-.046*sip,tilt:-.074+.018*enjoy,
+        close:max(windowed(t,3.56,4.12,5.86,6.67),windowed(extra,1.43,1.93,2.99,3.61)),
+        smile:.085*(1-lift)+.22*enjoy,brow:.11*enjoy};
     }
     function place(a,mark){
       const {t,state:{lift,sip,enjoy},w}=a;
       const lip=local(head,694,450,skull(694,450)+4,parent);
-      const theta=.254*(1-lift)-.033*lift-.237*sip;
-      const x=mix(673+13*sin(1.47*t),lip[0]+1.5,lift);
-      const y=mix(717+9*sin(t*2.1)-12*enjoy,lip[1]+97*sin(theta)+3,lift);
-      const z=mix(497,lip[2]+99*cos(theta),lift);
+      const theta=.066*(1-lift)-.027*lift-.214*sip;
+      const x=mix(739+6*sin(1.21*t),lip[0]+1.5,lift);
+      const y=mix(814+5*sin(t*1.57)-19*enjoy,lip[1]+97*sin(theta)+3,lift);
+      const z=mix(598,lip[2]+99*cos(theta),lift);
       set(cup,x,y,z);rotate(cup,theta,-.085*(1-lift),.025*cos(t*1.17)*(1-lift));
-      liquid.rotation.x=.196-theta;liquid.position.y=-max(9+7*sip,90*abs(sin(theta-.196))+2);
+      liquid.rotation.x=-theta;liquid.position.y=-max(13+5*sip,93*abs(sin(theta))+2);
       set(vapour,x,y-2,z+22);aroma(t,.92-.83*lift);
       const down=440*(1-w);
       hands.left.place({pose:'cradle',at:local(cup,-63,112,93),rot:[.028,-.15,-.23],scale:.82,elbow:[337,1273+down,131]});
@@ -223,12 +226,12 @@
       let g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#fff1cae6');g.addColorStop(1,'#fff1ca1a');
       c.fillStyle=g;c.fillRect(0,0,w,h);
     });
-    mesh(parent,'Oak counter',new T.PlaneGeometry(2210,148),flat(0xffffff,{map:oak}),650,1209,760);
+    const counter=mesh(parent,'Oak counter',new T.PlaneGeometry(2210,148),flat(0xffffff,{map:oak,transparent:true}),650,1209,760);
     const shadowMap=tex(256,128,(c,w,h)=>{
       c.scale(1,.5);const g=c.createRadialGradient(128,128,8,128,128,124);
       g.addColorStop(0,'#62311acf');g.addColorStop(.6,'#62311a84');g.addColorStop(1,'#62402700');c.fillStyle=g;c.fillRect(0,0,w,w);
     });
-    mesh(parent,'Contact shadow',new T.PlaneGeometry(354,57),flat(0xffffff,{map:shadowMap,transparent:true,depthWrite:false}),710,1136,767);
+    const shadow=mesh(parent,'Contact shadow',new T.PlaneGeometry(354,57),flat(0xffffff,{map:shadowMap,transparent:true,depthWrite:false}),710,1136,767);
     function pose(a){
       const {state:m,t}=a;
       const inspection=t-(m.check??-50);
@@ -240,21 +243,31 @@
       const circle=2.83*t+.23*sin(t*2.8);
       m.peek=peek;m.pour=pour;m.first=first;m.circle=circle;
       const inspect=windowed(t,5.85,6.16,6.67,7.19);
-      return {down:.92,gazeY:1,look:-.34-.49*pour+.32*peek,gazeX:-.15-.33*pour+.25*sin(circle)*pour,
-        lean:.028+.223*peek+.01*pour,spine:.008+.026*peek,
-        neck:.009+.041*peek,tilt:.036-.119*peek,
-        brow:.42*peek+.11*pour,close:.29*inspect,smile:.32*smooth(7.67,9.22,t)+.35*smooth(13.9,14.7,t)};
+      // Hold her gaze on the stream. She leans closer while the bed blooms.
+      return {down:.99,focus:.966,gazeY:.986,look:-.12-.17*pour+.21*peek,
+        gazeX:.041-.09*pour+.133*sin(circle)*pour+.085*peek,torso:-.034+.048*peek,shift:-16+29*peek,
+        lean:.035+.209*peek+.022*pour,spine:.023-.034*peek,
+        neck:.168-.063*peek+.017*pour,tilt:-.059-.046*peek,
+        brow:.21*peek-.12*pour,narrow:.81*inspect,smile:.086*smooth(7.67,9.22,t)+.103*smooth(13.9,14.7,t)};
     }
     function place(a,mark){
       const {t,w,state:m}=a;
-      const {peek,pour:q,first,circle}=m;
+      const {peek,pour:flow,first,circle}=m;
+      // The counter stays fixed. She slides the server in from her left
+      // and lifts the kettle separately, behind the edge of the counter.
+      const q=flow*smooth(.84,1,w);
+      const off=1-w;
+      const slide=1170*off**1.32;
+      counter.material.opacity=smooth(0,.26,w);
+      shadow.material.opacity=counter.material.opacity;
+      setDown.position.x=690+slide;shadow.position.x=710+slide;
       const phi=-.038-q*(.342+.019*cos(circle))+.063*peek;
       const radius=mix(28,13,first);
       const endX=684+q*radius*sin(circle),endY=667+5*sin(1.65*t);
       const x=mix(366-19*peek,endX-278*cos(phi)+84*sin(phi),q);
       const y=mix(762-13*sin(t*1.44)+23*peek,endY+278*sin(phi)+84*cos(phi),q);
       const depth=622+q*radius*cos(circle);
-      set(kettle,x,y,depth);rotate(kettle,.086,-.05*q,phi);
+      set(kettle,x-171*off,y+553*off,depth);rotate(kettle,.086,-.05*q,phi);
       const from=local(tip,3,1,0,parent);
       const strength=smooth(.57,.89,q);
       const contact=[from[0]+5,816,from[2]+2];
@@ -269,7 +282,7 @@
       drink.scale.y=.32+wet*.226+.54*smooth(9.1,14.7,t);
       drink.scale.x=drink.scale.z=1.018-.038*drink.scale.y;
       ripple.position.x=from[0]-685;ripple.scale.setScalar(.01+strength*(.41+1.23*((t*2.81)%1)));
-      vapour(t,wet*(.78+.19*q));
+      vapour(t,wet*(.78+.19*q)*smooth(.92,1,w));
       const e=400*(1-w);
       hands.left.place({at:local(kettle,-170,21,49),rot:[.058,-.083,phi+.27],scale:.89,pose:'handle',elbow:[358,1281+e,263]});
       hands.right.place({at:local(setDown,173,219,42),rot:[-.012,.036,-.18],scale:.85,pose:'handle',elbow:[1040,1292+e,202]});

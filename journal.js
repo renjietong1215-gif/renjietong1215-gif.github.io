@@ -1,13 +1,13 @@
-// Print the site's actual titles, author order, links and topic illustrations on paper.
+// Only the offered article uses titles, bylines and illustrations from the site.
 // The paper lives in the scene; the complete accessible entry remains in Publications.
 (()=>{
   'use strict';
   const {PI,sin,cos,abs,min,max,pow,exp}=Math;
   const library=new Map();
-  function pageTexture(S,index,style){
-    const {T,tex}=S;
+  function pageTexture(S,index){
+    const {tex}=S;
     const p=profile.papers[index],q=profile.topics.find(o=>o.id===p.topic);
-    const key=p.key+'-'+style;
+    const key=p.key;
     if(library.has(key))return library.get(key);
     const colors={transport:'#af4b54',geometry:'#3e658a',ai:'#486280'};
     const tint=colors[p.topic]||'#664055',ink='#303449',line='#c09b70';
@@ -16,11 +16,6 @@
       const g=c.createLinearGradient(0,0,w,h);
       g.addColorStop(0,'#fff8ed');g.addColorStop(.44,'#fffdf6');g.addColorStop(.86,'#f9eee2');g.addColorStop(1,'#fffbf3');
       c.fillStyle=g;c.fillRect(0,0,w,h);
-      if(style==='left'||style==='right'){
-        const shadow=style==='left'?c.createLinearGradient(w,0,w-90,0):c.createLinearGradient(0,0,90,0);
-        shadow.addColorStop(0,'#82594445');shadow.addColorStop(1,'#93665000');
-        c.fillStyle=shadow;c.fillRect(0,0,w,h);
-      }
       const lineAt=(y,l=3)=>{c.fillStyle=line;c.fillRect(52,y,w-104,l)};
       const print=(text,y,font,color=ink,align='left',x=align==='left'?54:w/2)=>{
         c.textAlign=align;c.font=font;c.fillStyle=color;c.fillText(text,x,y,w-102);
@@ -40,34 +35,19 @@
       print('SUSTech     /     PHYSICS',63,'600 24px Arial',tint);
       print(String(p.year),65,'italic 31px Georgia',tint,'right',w-52);
       lineAt(88);
-      if(style==='right'){
-        print('Research notes',182,'italic 65px Georgia',tint);
-        print(q?.title.en||'Physics',242,'bold 33px Georgia',ink);
-        lineAt(279,2);
-        const intro=q?.intro.en||'';
-        const y=lines(intro,357,37,50,644,'SIZE Georgia',ink);
-        print('✦',951,'50px Georgia',line,'center');
-      }else{
-        const font=style==='sheet'?54:48;
-        const y=lines(p.title,169,font,font+6,656,'bold SIZE Georgia',ink,5);
-        const names=p.authors.map((author,i)=>author+(i<(p.equal||0)?'*':'')).join(', ');
-        let bottom=lines(names,y+11,26,36,644,'italic SIZE Georgia','#6b5251',3);
-        const venue=p.journal?p.journal+'   '+p.volume+', '+p.pages:p.accepted||'arXiv';
-        print(venue,bottom+16,'bold 26px Georgia',tint);
-        if(style==='left'){
-          lineAt(bottom+57,2);
-          const y2=bottom+109;
-          print(q?.title.en||'Physics',y2,'italic 34px Georgia',tint);
-          lines(q?.intro.en||'',y2+60,30,39,644,'SIZE Georgia',ink,5);
-        }
-      }
+      const font=54;
+      const y=lines(p.title,169,font,font+6,656,'bold SIZE Georgia',ink,5);
+      const names=p.authors.map((author,i)=>author+(i<(p.equal||0)?'*':'')).join(', ');
+      let bottom=lines(names,y+11,26,36,644,'italic SIZE Georgia','#6b5251',3);
+      const venue=p.journal?p.journal+'   '+p.volume+', '+p.pages:p.accepted||'arXiv';
+      print(venue,bottom+16,'bold 26px Georgia',tint);
       lineAt(961,2);
       print(p.doi?'doi.org/'+p.doi:'arXiv '+p.arxiv,1008,'24px Georgia','#60484a');
       print(String(index+1).padStart(2,'0'),1009,'italic 32px Georgia',tint,'right',w-52);
     });
     const image=new Image(),c=page.image.getContext('2d');
     const art=(source)=>{
-      const top=style==='right'?616:652;
+      const top=652;
       if(source)c.drawImage(source,54,top,652,286);
       else {
         c.save();c.translate(385,top+136);
@@ -82,141 +62,316 @@
       page.needsUpdate=true;
     };
     const ready=new Promise(resolve=>{
-      if(style==='left'||!q?.image){resolve();return}
+      if(!q?.image){resolve();return}
       if(location.protocol==='file:'){art();resolve();return}
       image.onload=()=>{art(image);resolve()};image.onerror=()=>{art();resolve()};image.src=q.image;
     });
     const result={map:page,ready};
     library.set(key,result);return result;
   }
-  window.makeLeaf=(S,parent,name,w,h,side,style,back=false)=>{
-    const {T,flat,surface}=S;
-    const ink=S.receiver(flat(0xffffff,{side:T.DoubleSide}));
-    const base=(u,v)=>{
-      const y=(v-.5)*h;
-      if(!side)return [(u-.5)*w,y+9*sin(PI*u),11*cos(2.14*PI*u)-4*sin(PI*v+u*PI)+4*v,u,v];
-      const d=side>0?u:1-u;
-      const rise=26*sin(PI*d)-28*d;
-      return [side*d*w,y-rise*.54-26*d+12*sin(PI*v)*d,rise+19*sin(v*PI)*d+4*v,u,v];
-    };
-    const paper=surface(parent,name,43,20,base,ink);
-    const print=i=>{
-      const {map,ready}=pageTexture(S,i,style);ink.map=map;ink.needsUpdate=true;return ready;
-    };
-    return {paper,print,base,w,h};
-  };
-  window.paperScene=(S,parent,hands,id)=>{
-    const {T,joint,table,local,mesh,flat,ring,pipe,ball,mat,set,rotate,clamp,smooth,windowed,mix,surface}=S;
-    const read=id==='read';
-    const book=joint(parent,read?'Reading copy':'Offered paper');
-    const w=read?248:365,h=read?344:499;
-    const leaves=read?[-1,1]:[0],sheets=[];
-    const linen=flat(0x693244),stock=flat(0xe1cdbc),edge=flat(0xfcf3e6),stripe=flat(0xc79059);
-    const texture=[];
-    for(const side of leaves){
-      const leaf=makeLeaf(S,book,'Print',w,h,side,!read?'sheet':side<0?'left':'right');
-      sheets.push(leaf);
-      for(let i=1;i<=(read?5:2);i++){
-        surface(book,'Paper edge '+i,28,9,(u,v)=>{
-          const [x,y,z]=leaf.base(u,v);
-          return [x+(side||1)*i*1.92,y+(v-.27)*i*2.34,z-i*2.32];
-        },read&&i===5?linen:i%2?stock:edge);
+  // An original cloth-bound physics book. A spread has its own bookmark,
+  // unrelated to the publication selected for the personal handoff.
+  function bindBook(S,parent){
+    const {T,surface,tex,flat,mat,joint,pipe}=S;
+    const volume=joint(parent,'Quantum Transport');
+    const W=212,H=306,B=15;
+    const foil='#f7d8a0';
+    function cloth(front){
+      return tex(616,888,(c,w,h)=>{
+        const g=c.createLinearGradient(0,0,w*.3,h);
+        g.addColorStop(0,front?'#485c83':'#526487');g.addColorStop(.55,'#314567');g.addColorStop(1,'#222d4c');
+        c.fillStyle=g;c.fillRect(0,0,w,h);
+        for(let i=0;i<888;i+=3){
+          c.fillStyle=i%5?'#f9e0d009':'#0e134b0f';c.fillRect(0,i,w,1);c.fillRect(i,0,1,h);
+        }
+        const spine=c.createLinearGradient(0,0,w,0);
+        for(const [x,b] of [[0,'#19192d9e'],[.025,'#e6d7dc21'],[.045,'#1c163987'],[.061,'#19193200'],[.85,'#d3e7ff0f'],[1,'#1529601a']])
+          spine.addColorStop(front?x:1-x,b);
+        c.fillStyle=spine;c.fillRect(0,0,w,h);
+        const cx=front?327:288;
+        c.fillStyle=foil;c.strokeStyle='#efcf9cda';c.lineWidth=3;
+        c.strokeRect(cx-254,46,508,h-92);
+        c.save();c.beginPath();c.rect(cx-252,47,504,h-94);c.clip();
+        function star(x,y,r){
+          c.save();c.translate(x,y);c.fillStyle='#ffe6b4';c.beginPath();
+          for(let i=0;i<4;i++){c.lineTo(0,r);c.quadraticCurveTo(0,0,-r*.7,0);c.rotate(PI/2)}
+          c.fill();c.restore();
+        }
+        // A gilt family of orbits extends from the back board to the front.
+        c.save();c.translate(cx+(front?95:-38),front?685:712);c.rotate(front?-.51:.48);
+        for(let i=0;i<15;i++){
+          c.beginPath();c.ellipse(0,0,445-i*7,47+8*i,i*.048,0,2*PI);
+          c.strokeStyle=i%4?'#b6d1df69':'#f9d599da';c.lineWidth=i%4?2:4;c.stroke();
+        }
+        c.restore();
+        if(front){
+          c.textAlign='center';c.fillStyle='#f7ddaf';
+          c.font='75px Georgia,serif';c.fillText('Quantum',cx,240);
+          c.fillText('Transport',cx,323);
+          c.fillRect(cx-70,381,140,3);star(cx,382,17);star(cx+16,123,17);
+          star(451,592,19);star(202,609,12);
+        }else{
+          star(cx,370,25);
+          for(let i=0;i<3;i++){
+            c.strokeStyle='#ffdaaac2';c.lineWidth=3;
+            c.beginPath();c.ellipse(cx,370,74,26,i*PI/3,0,PI*2);c.stroke();
+          }
+          star(383,659,15);star(221,584,11);
+        }
+        c.restore();
+      });
+    }
+    const sky=flat(0x283550,{side:T.DoubleSide}),piping=mat(0xd2a467,.6,.12);
+    const ivory=flat(0xfff6e5),ochre=flat(0xcdaf92),rim=flat(0xefdcc2),plum=mat(0xad3952,.59);
+    // In book space +Z points out of the binding. The reader is at -Z.
+    // Both boards angle back towards her and the paper block lies inside.
+    const dz=d=>-66*d+13*sin(PI*d);
+    const board=(s,d,v,z=0)=>[s*(B+W*d),(v-.5)*H,dz(d)+z];
+    const leaf=(s,d,v,z=0)=>[s*((W+B-7)*d),(v-.5)*(H-13)+1,dz(d)-27-8*sin(PI*d)+z];
+    for(const s of [-1,1]){
+      const face=S.receiver(flat(0xffffff,{map:cloth(s>0),side:T.FrontSide}));
+      surface(volume,s===1?'Front board':'Back board',26,2,(u,v)=>board(s,s>0?u:1-u,v),face);
+      surface(volume,'Endpaper',26,3,(u,v)=>board(s,s>0?1-u:u,v,-5.1),sky);
+      for(const v of [0,1]){
+        surface(volume,'Cloth lip',24,1,(u,t)=>board(s,u,v,-5.2*t),sky);
+        pipe(volume,'Rolled hem',Array.from({length:11},(_,i)=>board(s,i/10,v,-.5)),1.4,sky,26,6);
+      }
+      surface(volume,'Outer hem',1,2,(u,v)=>board(s,1,v,-5.2*u),sky);
+      // Striations following the actual cut edges of the paper, including the top.
+      const strata=tex(512,128,c=>{
+        c.fillStyle='#f4e4c9';c.fillRect(0,0,512,128);
+        for(let j=0;j<43;j++){
+          c.fillStyle=j%4?'#ba94743d':'#fffbedda';c.fillRect(0,j*3,512,1+j%2);
+        }
+      });
+      const cut=flat(0xffffff,{map:strata,side:T.DoubleSide});
+      for(const v of [0,1]){
+        surface(volume,'Page block',32,5,(u,q)=>{
+          const [x,y,z]=leaf(s,u,v);
+          return [x,y,z+q*(21+8*sin(PI*u)),u,q];
+        },cut);
+      }
+      surface(volume,'Fore edge',4,12,(q,v)=>{
+        const [x,y,z]=leaf(s,1,v);
+        return [x+2*sin(q*PI),y,z+21*q,v,q];
+      },cut);
+      for(let j=0;j<4;j++){
+        surface(volume,'Loose edge',26,6,(u,v)=>{
+          const [x,y,z]=leaf(s,u,v);
+          return [x-s*j*.86,y-(1-v)*.33*j,z-1.3*j-2.3*sin(PI*u)*j];
+        },j%2?ivory:rim).material.side=T.DoubleSide;
       }
     }
-    const flip=joint(book,'Turning folio');
-    const leaf=makeLeaf(S,flip,'Front right',w,h,1,'right');
-    const verso=makeLeaf(S,flip,'Back left',w,h,-1,'left');
-    leaf.paper.material.side=T.FrontSide;verso.paper.material.side=T.FrontSide;
-    verso.paper.rotation.y=PI;
+    const spine=S.receiver(flat(0x293958,{side:T.DoubleSide}));
+    surface(volume,'Spine',22,2,(u,v)=>[-B*cos(PI*u),(v-.5)*H,B*.64*sin(PI*u)],spine);
+    for(const y of [-131,-124,126,131]){
+      pipe(volume,'Spine tooling',Array.from({length:9},(_,j)=>[-B*cos(PI*j/8),y,10.1*sin(PI*j/8)]),1.46,piping,21,6);
+    }
+    for(const v of [0,1]){
+      surface(volume,'Headband',18,1,(u,q)=>[-B*cos(PI*u),(v-.5)*H,9.6*sin(PI*u)*(1-q)-27*q],ochre).material.side=T.DoubleSide;
+    }
+    const ribbon=joint(volume,'Silk bookmark',34,H/2-12,-29);
+    surface(ribbon,'Grosgrain',5,17,(u,v)=>[(u-.5)*15+7*v,75*v-9*v*(1-abs(u-.5)*2),7*sin(PI*v)],plum).material.side=T.DoubleSide;
+    for(const [side,d,len,color] of [[-1,.67,16,0xe7ad96],[1,.77,19,0xbf6771],[1,.58,11,0xc9b080]]){
+      const [x,y,z]=leaf(side,d,0);
+      S.roundBox(volume,'Page flag',x,y-len/2+3,z+11,22,len+7,1.2,2,flat(color));
+    }
+    const headings=['Travelling waves','Wave packets','Energy bands','Group velocity','Scattering','Transmission','Landau levels','Magnetic length','Lattice symmetry','Band crossings','Conductance','Edge channels'];
+    const equations=['ψ(x) = A exp(ikx)','Δx Δk ≥ 1/2','E(k + G) = E(k)','v = ∇ₖ E / ℏ','R + T = 1','0 ≤ T ≤ 1','Eₙ = ℏωc (n + 1/2)','ℓ² = ℏ / |eB|','a · b = 2π','E± = ±ℏv |k|','G₀ = 2e² / h','G = ν e² / h'];
+    // Original diagrams for the reader's side. Never sample the publication
+    // list, its metadata or the guest-facing handoff sheet in this scene.
+    const pages=[];
+    function ink(i){
+      if(pages[i])return pages[i];
+      return pages[i]=tex(408,546,(c,w,h)=>{
+        c.fillStyle='#fff9ec';c.fillRect(0,0,w,h);c.textAlign='center';c.fillStyle='#4a546f';
+        c.font='12px Georgia';c.fillText('Q U A N T U M    T R A N S P O R T',204,35);c.fillRect(32,47,344,1);
+        c.font='bold 28px Georgia';c.fillText(headings[i],204,104);
+        c.fillStyle='#89564b';c.font='italic 22px Georgia';c.fillText(equations[i],204,174);
+        c.lineWidth=1.65;c.strokeStyle='#997f73';c.beginPath();c.moveTo(66,225);c.lineTo(66,410);c.lineTo(350,410);c.stroke();
+        for(let k=0;k<3;k++){
+          c.beginPath();c.strokeStyle=['#33476a','#ae595a','#54817c'][k];
+          for(let j=0;j<=280;j++){
+            const x=(j-140)/40,y=i===6?k*50-55:i===9?(k-1)*21*abs(x):58*cos(x*(i%3+1)+k*.47)*exp(-x*x*(i%2)*.24)-k*9;
+            c.lineTo(67+j,322-y);
+          }
+          c.stroke();
+        }
+        c.fillStyle='#70717c';c.font='italic 16px Georgia';c.fillText('Fig. '+(i+1),204,455);
+        c.font='14px Georgia';c.fillText(String(76+i),204,515);
+      });
+    }
+    const pageMat=i=>flat(0xffffff,{map:ink(i),side:T.FrontSide});
+    const spreads=[pageMat(0),pageMat(1)];
+    // The reader's left page is on the visitor's right.
+    for(const [i,s] of [[0,1],[1,-1]]){
+      surface(volume,'Reader page '+i,28,12,(u,v)=>leaf(s,s===1?1-u:u,v,-5.8-7.8*sin(PI*u)),spreads[i]);
+    }
+    const flip=joint(volume,'Turning leaf'),sides=[pageMat(1),pageMat(2)];
+    const M=28,N=10;
+    const leaves=sides.map((material,i)=>surface(flip,'Turning side '+i,M,N,(u,v)=>[...leaf(i?1:-1,u,v),i?1-u:u,v],material,{flip:!!i}));
     flip.visible=false;
-    // The bookmark is stitched behind the title page.
-    const tab=surface(book,'Silk bookmark',6,16,(u,v)=>{
-      const x=(read?-197:147)+u*23;
-      return [x,-h*.5-42+83*v-13*abs(u-.5)*2*(1-v),read?-19:4];
-    },linen);
-    const clip=pipe(book,'Gold page clip',[[0,0,0],[0,-28,0],[9,-34,0],[16,-28,1],[16,7,1],[10,13,1],[6,9,1],[6,-15,1]],1.65,S.gold);
-    set(clip,read?-191:149,-h*.5+6,read?15:14);
-    let ready;
-    function print(index){
-      ready=Promise.all(sheets.map(sheet=>sheet.print(index)));return ready;
+    function show(page){
+      spreads[0].map=ink(2*page);spreads[1].map=ink(2*page+1);flip.visible=false;
     }
+    function start(page,to,back){
+      sides[0].map=ink(2*(back?to:page)+1);sides[1].map=ink(2*(back?page:to));
+      spreads[back?0:1].map=ink(to*2+(back?0:1));flip.visible=true;
+    }
+    function bend(p){
+      if(!flip.visible)return;
+      // Sweep through the space between the boards and the reader. The free
+      // upper corner turns first, followed by a travelling curl at the gutter.
+      for(const [i,sheet] of leaves.entries()){
+        const geom=sheet.geometry,attr=geom.attributes.position;
+        for(let j=0;j<=N;j++)for(let k=0;k<=M;k++){
+          const u=k/M,v=j/N;
+          const phase=cl(p+.133*sin(PI*p)*(.45-v)+.08*sin(PI*p)*u);
+          const a=phase*PI,b=sin(a),base=leaf(1,u,v);
+          const x=-base[0]*cos(a)-b*19*sin(PI*u);
+          const y=base[1]-b*(7+18*(1-v))*u;
+          const z=-34+(base[2]+27-7.8*sin(PI*u))*(1-b)-b*(base[0]+28*sin(PI*u));
+          attr.setXYZ(j*(M+1)+k,x,-y,z);
+        }
+        attr.needsUpdate=true;geom.computeBoundingSphere();
+      }
+    }
+    const cl=S.clamp;
+    return {volume,show,start,bend,ribbon,count:headings.length/2};
+  }
+
+  function reading(S,parent,hands){
+    const {set,rotate,local,smooth,windowed,mix}=S;
+    const {volume,show,start,bend,ribbon,count}=bindBook(S,parent);
     function enter(a){
-      print(a.index);flip.visible=false;a.state.nextAt=5.65;
+      a.index=(a.index+count)%count;
+      show(a.index);a.state.nextAt=6.28;a.state.since=1.12;
     }
-    function beginTurn(a,step=1){
+    function turn(a,back=false){
       const m=a.state;
-      if(!read||m.flip!=null||profile.papers.length<2)return;
-      m.flip=a.t;m.nextAt=a.t+5.85;m.reverse=step<0;
-      a.length=max(a.length,a.t+3.47);
-      m.to=(a.index+profile.papers.length+step)%profile.papers.length;m.revealed=false;
-      leaf.print(m.reverse?m.to:a.index);verso.print(m.reverse?a.index:m.to);
-      sheets[m.reverse?0:1].print(m.to);
-      flip.visible=true;
+      if(m.at!=null||a.end!=null||a.t>a.length-1.88)return;
+      m.at=a.t;m.to=(a.index+count+(back?-1:1))%count;m.back=back;m.changed=false;
+      m.nextAt=a.t+8.1+.57*((m.to+1)%3);
+      a.length=max(a.length,a.t+4.26);
     }
     function pose(a){
       const {t,state:m}=a;
-      if(read){
-        if(t>=m.nextAt&&a.length-t>2.5)beginTurn(a);
-        const change=m.flip==null?0:smooth(m.flip,m.flip+1.16,t);
-        if(change>.58&&!m.revealed){
-          m.revealed=true;a.index=m.to;a.emit('page',{index:a.index});
-        }
-        if(change>=1){m.flip=null;print(a.index);flip.visible=false}
-        m.angle=change;
-        const scan=t*1.04;
-        const track=scan%1-.5;
-        const lift=windowed(t,7.62,8.1,8.76,9.38);
-        const page=sin(change*PI);
-        return {down:1-lift,look:-.24+.26*sin(t*.92)+.35*page,
-          gazeX:(1-lift)*(.91*track-.26+.31*sin(.9*t)),gazeY:(.74+.21*(scan%4)/4)*(1-lift),
-          lean:.072+.017*cos(1.6*t)-.041*lift,neck:.045-.061*lift,tilt:-.07-.032*sin(t*1.1),
-          brow:.23+.35*page,smile:.15+.4*lift,close:.17*windowed(t,3.37,3.72,4.61,4.9)};
+      if(t>=m.nextAt&&a.length-t>3.9)turn(a);
+      const dt=m.at==null?-1:t-m.at;
+      const f=smooth(.41,1.42,dt);
+      if(f>0&&!m.flipping){start(a.index,m.to,m.back);m.flipping=true}
+      if(f>.62&&!m.changed){
+        m.changed=true;a.index=m.to;m.since=t+.37;a.emit('page',{index:a.index});
       }
-      const give=smooth(1.16,3.66,t)*(1-smooth(10.31,11.74,t));
-      const invitation=windowed(t,3.42,4.05,4.29,5.11);
-      m.give=give;
-      if(!m.shown&&give>.86){a.emit('offer',{index:a.index});m.shown=true}
-      return {look:-.21*(1-give),down:.78*(1-give),lean:.032+.094*give,neck:.022*invitation,
-        smile:.47+.4*give,brow:.27+.2*invitation,squint:.89*invitation,tilt:-.063*give,spine:.02};
+      if(f>=1&&m.flipping){m.flipping=false;show(a.index)}
+      if(dt>2.02){
+        m.at=null;
+        if(m.queued!=null){const back=m.queued;m.queued=null;turn(a,back)}
+      }
+      m.flip=f;m.reach=windowed(dt,0,.42,1.38,1.98);
+      m.lift=windowed(dt,.12,.82,.99,1.79);
+      const phase=max(0,t-m.since);
+      // Short fixations, a quick return along the line, a longer pause
+      // over a figure. She keeps looking down through a page turn.
+      const line=phase%2.26;
+      const scan=.5-.22*smooth(.22,.31,line)-.29*smooth(.61,.69,line)-.19*smooth(1.22,1.29,line)-.3*smooth(1.68,1.79,line)+smooth(2.14,2.26,line);
+      const across=smooth(2.13,2.32,phase),shift=mix(.29,-.29,across),inspect=windowed(phase,2.4,3.52,4.73,5.49);
+      const direction=m.back?-1:1;
+      const fixation=mix(-.18+shift+scan*.46,-.18+direction*(f-.5)*1.06,m.reach);
+      const settle=windowed(t,1,2.91,9.24,11.26);
+      return {down:.99,focus:.994,gazeY:.984+.016*across+.022*inspect,look:-.49-.26*across+.095*m.lift,gazeX:fixation,
+        lean:.098+.031*inspect+.009*settle+.006*cos(1.31*t),neck:.223+.025*inspect+.016*across-.018*m.lift,
+        tilt:-.108+.017*settle+.012*inspect+.016*m.lift,torso:-.075,spine:.027+.007*settle,shift:-24-11*settle,
+        brow:-.16-.21*inspect+.09*m.reach,narrow:.42*inspect,smile:.006};
     }
     function place(a,mark){
-      const {t,state:m,w:weight}=a;
-      const e=585*(1-weight);
-      if(read){
-        const flex=sin(PI*m.angle);
-        set(book,669+9*sin(t*.884),855+9*cos(1.3*t)-12*flex,571+16*sin(t*.9));
-        rotate(book,-.255,-.112+.057*sin(.84*t),.04+.046*sin(.82*t));
-        flip.rotation.y=-PI*(m.reverse?1-m.angle:m.angle);flip.position.z=1+flex*8;
-        const curvature=flex*48;
-        if(flip.visible){
-          for(const page of [leaf,verso]){
-            const p=page.paper.geometry.attributes.position;
-            for(let i=0;i<p.count;i++){
-              const u=(i%44)/43,v=Math.floor(i/44)/20;
-              const [x,y,z]=page.base(u,v),d=abs(x/w),s=page===leaf?1:-1;
-              p.setXYZ(i,x*(1-.12*flex),-y+curvature*.36*v*d,z+s*curvature*sin(PI*d));
-            }
-            p.needsUpdate=true;
-          }
-        }
-        const fl=m.reverse?flex:0,fr=m.reverse?0:flex;
-        hands.left.place({at:local(book,-239+42*fl,94-83*fl,40+242*fl),scale:.81,pose:'page',rot:[.026,-.1,.09+.15*fl],elbow:[306,1308+e,126]});
-        hands.right.place({at:local(book,247-42*fr,99-83*fr,43+242*fr),scale:.81,pose:'page',rot:[.06,.13,-.11-.15*fr],elbow:[1048,1305+e,198]});
-        mark('page-l',book,-122,0,23,149,218);mark('page-r',book,122,0,24,149,218);
-      }else{
-        const g=m.give,y=885-51*g+6*cos(t*1.8);
-        set(book,666-52*g+7*sin(t*1.3),y,490+315*g);book.scale.setScalar(.72+.32*g);
-        rotate(book,-.22+.18*g,.24-.16*g,-.14+.214*g+.017*sin(t*1.49));
-        hands.left.place({at:local(book,-177,144,33),scale:.81+.091*g,pose:'page',rot:[0,-.16,.13],elbow:[282,1304+e,210]});
-        hands.right.place({at:local(book,180,137,31),scale:.83+.082*g,pose:'page',rot:[0,.13,-.058],elbow:[985,1323+e,179]});
-        mark('take',book,0,0,13,244,311);
-      }
+      const {state:m,w:held,t}=a;
+      const fl=m.lift,reach=m.reach,dir=m.back?-1:1;
+      const settle=windowed(t,1.03,3.15,9.74,11.43);
+      const px=.752+.28*(1-held)+.021*cos(t*.94)-.046*fl;
+      const ry=-.069-.021*settle+.029*fl,rz=-.105+.033*settle+.021*sin(t*.689)-.042*dir*fl;
+      set(volume,562-16*settle+3.7*sin(t*.85)+11*dir*fl,930+10*settle+4*cos(1.56*t)-11*fl,850+12*settle+5*sin(t*.9));
+      rotate(volume,px,ry,rz);
+      ribbon.rotation.x=-px*.69;ribbon.rotation.z=-.07+.065*sin(t*1.9)+dir*.19*fl;
+      if(m.flipping)bend(m.back?1-m.flip:m.flip);
+      const e=424*(1-held);
+      // Left palm supports the lower board close to the binding. The other
+      // hand holds the fore edge lightly and reaches around it for a page.
+      const sit=[-213,79,-43],support=[105,164,-1.2];
+      const arc=smooth(.02,.59,m.flip),release=smooth(.55,1,m.flip);
+      // Clear the fore edge, slip a fingertip under the lower corner, guide
+      // it across the gutter and release it to settle under its own weight.
+      // The palm never follows the upper corner up towards her face.
+      const hand=(side,home)=>{
+        const active=side===-dir,k=active?reach:0;
+        const rest=side<0?[-.132,-.349,.25]:[-.047,.158,-.488];
+        const guide=side<0?hands.left:hands.right;
+        const grip=side===-1?'margin':'binding';
+        const anchor=local(volume,...home);
+        const h=side*(199-247*arc+246*release);
+        const y=89-31*arc+41*release,z=-108-153*sin(PI*m.flip)-19*arc;
+        const contact=local(volume,h,y,z);
+        const rot=rest.map((r,j)=>mix(r,[.55,-side*.35,-side*.31][j],k));
+        const out=sin(k*PI);
+        guide.place({at:anchor,basis:volume,rot,scale:.856,pose:grip,to:'turn',curl:k,
+          pinch:k?{at:contact,weight:k,offset:[side*(side<0?81:91)*out,(side<0?34:97)*out,0]}:null,
+          elbow:[side<0?288+52*k:936-20*k,1307+e,192]});
+      };
+      hand(-1,sit);hand(1,support);
+
+      mark('page-l',volume,-111,0,-23,128,141);mark('page-r',volume,112,0,-23,130,146);
     }
     function tap(a,z){
-      if(read&&z.startsWith('page-')){beginTurn(a,z==='page-l'?-1:1);return true}
-      if(!read&&z==='take'){a.emit('take',{index:a.index});return true}
-      return false;
+      if(z!=='page-l'&&z!=='page-r')return false;
+      if(a.state.at!=null)a.state.queued=z==='page-l';
+      else turn(a,z==='page-l');
+      return true;
+    }
+    return {enter,pose,place,tap,count};
+  }
+  function handoff(S,parent,hands){
+    const {T,joint,local,flat,set,rotate,smooth,windowed,surface,pipe}=S;
+    const folio=joint(parent,'Offered paper'),w=324,h=443;
+    const front=S.receiver(flat(0xffffff,{side:T.FrontSide}));
+    function shape(u,v){
+      return [(u-.5)*w,(v-.5)*h+4*sin(PI*u),11*cos(2*PI*u)-6*sin(PI*v+u*PI)+6*v];
+    }
+    surface(folio,'Offered article',32,14,shape,front);
+    for(let i=1;i<=3;i++){
+      surface(folio,'Backing sheet',32,14,(u,v)=>{
+        const [x,y,z]=shape(u,v);
+        return [x+1.33*i,y+1.53*i,z-i*2.51];
+      },flat(i%2?0xeadbcc:0xfef6ed,{side:T.DoubleSide}));
+    }
+    const clip=pipe(folio,'Wire clip',[[0,0,0],[0,-24,0],[9,-31,0],[16,-24,1],[16,8,1],[10,14,1],[6,8,1],[6,-13,1]],1.75,S.gold);
+    set(clip,119,-h*.5+8,13);
+    let ready;
+    function enter(a){
+      const p=pageTexture(S,a.index);front.map=p.map;front.needsUpdate=true;ready=p.ready;
+    }
+    function pose(a){
+      const {state:m,t}=a;
+      const give=m.give=smooth(1.13,3.54,t)*(1-smooth(10.41,11.86,t));
+      const glance=smooth(.89,2.45,t)*(1-smooth(9.93,11.18,t));
+      if(!m.shown&&give>.84){m.shown=true;a.emit('offer',{index:a.index})}
+      return {look:-.52*(1-glance),gazeX:-.57*(1-glance),down:.89*(1-glance),focus:.86*(1-glance),
+        gazeY:.97*(1-glance),lean:.055+.035*give,neck:.092*(1-glance),
+        smile:.38*glance+.18*windowed(t,2.46,3.53,3.9,5.61),brow:.12*glance,tilt:-.062*give,spine:.013,shift:-14};
+    }
+    function place(a,mark){
+      const {t,w:held,state:{give:g}}=a,fall=1-held;
+      const rx=-.39*(1-g)-.105*g,ry=.19-.074*g,rz=-.14+.29*g+.014*sin(t*1.05);
+      set(folio,542+90*g,1041-188*g+3.2*cos(t*1.43),589+301*g);
+      rotate(folio,rx,ry,rz);
+      hands.left.place({at:local(folio,-152,68+50*g,21),scale:.84,pose:'page',rot:[rx,ry-.17,rz+.085],elbow:[307,1304+465*fall,206]});
+      hands.right.place({at:local(folio,118+18*g,206+14*g,18),scale:.834,pose:'page',rot:[rx-.05,ry+.16,rz-.41],elbow:[933,1308+465*fall,180]});
+      mark('take',folio,0,0,12,214,262);
+    }
+    function tap(a,z){
+      if(z!=='take')return false;
+      a.emit('take',{index:a.index});return true;
     }
     return {pose,place,enter,tap,get ready(){return ready}};
-  };
+  }
+  window.paperScene=(S,parent,hands,id)=>id==='read'?reading(S,parent,hands):handoff(S,parent,hands);
 })();

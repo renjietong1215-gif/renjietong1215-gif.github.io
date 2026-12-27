@@ -181,7 +181,7 @@ window.makePortrait=function(canvas,initialHair){
     let obj=new T.Mesh(geo,mat);obj.name=name;p.add(obj);return obj;
   }
   const scalp=[
-    [-2,541,681,1,5,0],[30,474,748,-4,102,-100],[86,413,804,-10,168,-155],
+    [-2,541,681,1,5,0],[30,474,748,-4,102,-51],[86,413,804,-10,168,-147],
     [155,355,874,-18,207,-210],[245,318,909,-8,230,-228],[305,305,933,1,237,-224],
     [379,294,925,18,237,-201],[414,310,897,16,237,-171],[429,373,854,37,231,-139],
     [448,461,817,61,224,-95],[470,519,801,89,214,-47],[485,579,791,117,208,14],
@@ -392,16 +392,16 @@ window.makePortrait=function(canvas,initialHair){
   });
   expression(face,'Thoughtful',(x,y)=>{
     const u=.978*(x-694)-.208*(y-450),v=.208*(x-694)+.978*(y-450);
-    const lip=exp(-sq(u/28)-sq(v/13));
-    const soft=exp(-sq((abs(u)-34)/23)-sq(v/18));
-    const dx=-.081*u*lip,dy=2.82*soft-1.14*lip;
+    const lip=exp(-sq(u/32)-sq((v-5)/17));
+    const soft=sq(min(1,abs(u)/40))*exp(-sq(max(0,abs(u)-40)/24)-sq(v/21));
+    const dx=-.142*u*lip,dy=8.62*soft-.95*lip;
     return [.978*dx+.208*dy,.978*dy-.208*dx,1.2*lip];
   });
 
   const attentive=(x,y)=>{
     const first=x<662,dx=x-(first?580:746),dy=y-(first?360:324);
     const theta=first?-.217:-.14,a=dx*cos(theta)+dy*sin(theta),b=dy*cos(theta)-dx*sin(theta);
-    const tilt=5.97*exp(-sq((b+15)/16)-pow(a/48,4));
+    const tilt=9.13*exp(-sq((b+15)/17)-pow(a/45,4));
     return [-sin(theta)*tilt,cos(theta)*tilt,tilt*.12];
   };
   expression(face,'Reading gaze',attentive);
@@ -433,24 +433,28 @@ window.makePortrait=function(canvas,initialHair){
         vec2 src=vec2(ij.x+center,clamp(ij.y,-13.2,11.8));
         vec2 uv=(loc.xy+mat2(ang.x,ang.y,-ang.y,ang.x)*src)/1254.;
         vec3 ink=texture2D(map,vec2(uv.x,1.-uv.y)).rgb;
-        float alpha=1.-smoothstep(.91,1.03,length(ij/vec2(22.5,24.5)));
+        float alpha=1.-smoothstep(.91,1.03,length(ij/vec2(22.5,26.4)));
         vec3 rim=vec3(.069,.026,.026);
         ink=mix(ink,rim,.7*(1.-smoothstep(-20.,-10.,ij.y)));
         vec3 white=mix(vec3(.365,.224,.221),vec3(1.,.921,.866),smoothstep(-15.,6.,d.y));
+        float nearFocus=smoothstep(6.,11.,shift.y);
+        white=mix(white,vec3(.125,.062,.061),nearFocus*.79*(1.-smoothstep(-9.,.3,d.y)));
         vec3 eye=mix(white,ink,alpha);
-        vec2 boundary=h/vec2(34.,15.);
-        float feather=(1.-smoothstep(.57,.978,dot(boundary,boundary)));
+        vec2 boundary=h/vec2(34.,17.);
+        float feather=1.-smoothstep(.76,1.035,dot(boundary,boundary));
         float lower=12.95+.61*loc.z-.055*d.x*loc.z;
-        float upper=-14.6+.0133*d.x*d.x;
+        float upper=-15.2+.0097*d.x*d.x;
         feather*=smoothstep(upper,upper+3.1,d.y)*(1.-smoothstep(lower-2.2,lower,d.y));
         feather*=1.-smoothstep(24.,32.,abs(h.x));
         eye=mix(eye,vec3(.126,.045,.047),.19*(1.-smoothstep(upper,upper+9.,d.y)));
-        eye=mix(eye,vec3(1.,.377,.084),min(.31,max(0.,shift.y)*.049)*smoothstep(5.,12.,d.y)*alpha);
+        float shade=smoothstep(4.2,11.8,shift.y);
+        eye=mix(eye,vec3(1.,.377,.084),(.152-.022*shade)*smoothstep(5.,12.,d.y)*alpha);
+        eye*=1.-.08*shade*alpha;
         diffuseColor.rgb=eye;diffuseColor.a=feather*smoothstep(.1,2.3,length(shift));
       `);
     };
     const iris=surface(axis,'Iris '+side,44,22,(u,v)=>{
-      const x=(u-.5)*72+side*5.1, top=-14+11*sq((u-.5)*2),y=top+(26-14*sq((u-.5)*2))*v;
+      const x=(u-.5)*72+side*5.1, top=-15.64+10*sq((u-.5)*2),y=top+(28.12-13*sq((u-.5)*2))*v;
       const p=local(x,y,2.1+2.1*(1-sq((u-.5)*2)));
       return [...p,X(x,y),Y(x,y)];
     },irisMat);
@@ -459,6 +463,9 @@ window.makePortrait=function(canvas,initialHair){
     pupils.push({eyeball,offset,iris});
     const cover=group(axis,'Lid muscles '+side);
     const ink=basic('#532625'),rim=basic('#b5685d'),fan=basic('#552a25'),softInk=basic('#af5f4e');
+    const skin=lidMat.clone();skin.onBeforeCompile=lidMat.onBeforeCompile;
+    const lashPaint=[ink,rim,fan,softInk];
+    for(const paint of lashPaint){paint.transparent=true;paint.depthWrite=false}
     const parts=[];
     function curve(x,shape){
       const d=clamp((x+side*6)/58,-1,1),f=max(0,1-d*d),slope=-4.3*d*side;
@@ -475,6 +482,8 @@ window.makePortrait=function(canvas,initialHair){
           return [a-x,b-y,c-z];
         });
       }
+      if(mat===lidMat)mesh.material=skin;
+      else mesh.renderOrder=mat===softInk?1:2;
       const fade=geo.getAttribute('edgeBlend');
       if(fade)for(let j=0;j<=n;j++)for(let i=0;i<=m;i++){
         const w=clamp(min(i,m-i)*.19)*clamp((sideFade==='upper'?j:n-j)*.148);
@@ -493,6 +502,13 @@ window.makePortrait=function(canvas,initialHair){
         return [...local(x,y,z),X(tx,ty),Y(tx,ty)];
       },lidMat,upper?'upper':'lower');
     }
+    const water=basic('#995240');
+    water.transparent=true;water.depthWrite=false;
+    lidPart('Lower waterline',40,2,(u,v,shape)=>{
+      const x=(u-.5)*79-side*4,{down,shut}=curve(x,shape);
+      const y=(shape?shut:down)-.12+(v-.47)*1.54*pow(max(0,sin(PI*u)),.74);
+      return [...local(x,y,8.1),0,0];
+    },water);
     lidPart('Lash shadow',54,4,(u,v,shape)=>{
       const x=(u-.5)*109-side*6,{up,shut}=curve(x,shape);
       const width=(shape?7.03:8.33)*pow(max(0,sin(PI*u)),.66)*(1-.43*(2*u-1)*side);
@@ -515,7 +531,7 @@ window.makePortrait=function(canvas,initialHair){
         return [...local(x,y,11.9),0,0];
       },fan);
     }
-    lids.push({cover,parts});
+    lids.push({cover,parts,water,skin,lashPaint});
   }
   eyes(580,360,-.217,1);eyes(746,324,-.14,-1);
   function glint(anchor,name,color){
@@ -577,18 +593,30 @@ window.makePortrait=function(canvas,initialHair){
   function pose(t,s=state){
     const act=moments?.plan(t,s)||{}, engage=act.weight||0;
     const age=max(0,s.age??10),{react}=s;
-    const turn=clamp(s.turn||0,-.56,.56)*(1-.64*engage);
-    const x=clamp((s.x||0)*(1-.64*engage)+(act.look||0),-1,1);
-    const y=clamp((s.y||0)*(1-.76*engage)+(act.down||0),-1,1);
-    const gazeX=clamp((s.gazeX??x)*(1-.85*engage)+(act.gazeX??act.look??0),-1,1);
-    const gazeY=clamp((s.gazeY??y)*(1-.9*engage)+(act.gazeY??act.down??0),-1,1);
+    // Eyes settle on a near object before the shoulders follow. During a task
+    // she keeps her place, even if the cursor crosses the rest of the page.
+    const turn=clamp(s.turn||0,-.56,.56)*(1-.7*engage);
+    const focus=clamp(act.focus??(act.down||0));
+    const unattended=1-engage;
+    const glance=(start,hold,duration)=>{
+      const u=(t+34)%34-start;
+      return ease(u/duration)*(1-ease((u-hold)/duration));
+    };
+    const nearMouse=clamp(s.interest||0);
+    const free=unattended*(1-nearMouse)*(1-ease((3-age)/1.35));
+    const outside=(glance(4.2,3.3,.63)-.75*glance(23.8,2.28,.78))*free;
+    const desk=glance(9.1,2.8,.67)*free;
+    const x=clamp((s.x||0)*unattended+(act.look||0)-.74*outside+.32*desk,-1,1);
+    const y=clamp((s.y||0)*unattended+(act.down||0)-.16*outside+.57*desk,-1,1);
+    const gazeX=clamp((s.gazeX??s.x??0)*unattended+(act.gazeX??act.look??0)-.98*outside+.51*desk,-1,1);
+    const gazeY=clamp((s.gazeY??s.y??0)*unattended+(act.gazeY??act.down??0)-.29*outside+.88*desk,-1,1);
     const trailing=clamp(s.trailing??turn,-.56,.56);
     const pulse=ease(age/.33)*(1-ease((age-.43)/1.08));
     const hover=s.zone||'';
     const blush=react==='blush'?pulse:0,ripple=react==='ribbon'?pulse:0;
     const happy=react==='happy'?pulse:0,nod=react==='nod'?pulse:0,wink=react==='wink'?pulse:0;
     const joy=react==='smile'?pulse:0;
-    const caught=act.surprise||0,downcast=clamp((act.gazeY??act.down??0)-.27);
+    const caught=act.surprise||0,downcast=clamp(.86*focus+.109*(act.narrow||0)+.63*desk);
     cheeks.value=clamp(.13+.24*wink+.88*blush+.41*happy+.23*joy+.9*(act.blush||0)+.42*caught);
     const sway=sin(t*.84),breath=.71*sin(t*1.52)+.29*sin(t*1.89);
     const smile=clamp(.08+.053*sin(t*.83)+.025*sin(t*1.31)+happy*.89+wink*.64+nod*.31+.58*blush+.37*ripple+.61*joy+(act.smile||0));
@@ -596,19 +624,19 @@ window.makePortrait=function(canvas,initialHair){
     face.morphTargetInfluences[1]=.05+.11*breath+.45*wink+.27*happy+.54*nod+(act.brow||0);
     face.morphTargetInfluences[2]=caught;
     face.morphTargetInfluences[4]=downcast;
-    face.morphTargetInfluences[3]=downcast*clamp(1-smile)+clamp(act.close||0)*.18;
-    root.scale.setScalar(.002*(1+.14*(act.lean||0)));
+    face.morphTargetInfluences[3]=clamp(downcast*clamp(1.14-1.45*smile)+.12*(act.close||0));
+    root.scale.setScalar(.002);
     // Clamp the combined gaze and drag angle in the portrait's supported range.
-    const yaw=clamp(.156*turn+.007*sway,-.094,.094);
-    const headYaw=clamp(yaw+.037*x+.043*turn+.008*sin(t*1.24),-.153,.153);
+    const yaw=clamp(.156*turn+.004*sway+(act.torso||0)-.025*outside,-.094,.094);
+    const headYaw=clamp(yaw+(.042+.065*focus)*x+.043*turn+.005*sin(t*1.24)-.048*outside,-.153,.153);
     root.rotation.y=yaw;
     const lean=clamp(act.lean||0,-.045,.255);
     waist.rotation.set(lean,0,clamp(act.spine||0,-.065,.065));
-    axis.position.set(2.4*sway+11*turn,3.1*breath-.85*happy,0);
+    axis.position.set(2.1*sway+11*turn+(act.shift||0),3.1*breath-.85*happy,0);
     axis.rotation.z=.0032*sway-.004*x-.007*turn;
     joint.rotation.order='YXZ';
     const bow=react==='nod'?ease(age/.24)*(1-ease((age-.24)/.46))-.16*ease((age-.55)/.22)*(1-ease((age-.77)/.42)):0;
-    joint.rotation.set(.006*breath+.024*y+.041*bow+(act.neck||0),headYaw-yaw,.009*sway-.012*x-.021*happy+.024*wink+(act.tilt||0)-.051*blush*(s.side||1)+.027*joy);
+    joint.rotation.set(.005*breath+.026*y+.041*bow+(act.neck||0)+.077*desk,headYaw-yaw,.009*sway-.012*x-.021*happy+.024*wink+(act.tilt||0)-.051*blush*(s.side||1)+.027*joy);
     let blink=0;
     for(const [when,speed] of [[1.95,1],[5.11,1.05],[9.53,.96],[9.89,.88],[14.3,1.08],[17.05,1.04]]){
       blink=max(blink,blinkAt(t%20.4,when,speed));
@@ -618,17 +646,26 @@ window.makePortrait=function(canvas,initialHair){
     for(let i=0;i<2;i++){
       const side=i*2-1;
       const cheerful=max(grin,(s.side??1)===side?winkClose:0,act.squint||0,.73*blush);
-      const normal=max(act.close||0,blink)*(1-cheerful),shut=normal+cheerful;
-      const {cover,parts}=lids[i];
-      cover.scale.setScalar(shut>.012?1:.00001);
+      const drop=clamp(.342*focus+.224*desk+.068*(act.narrow||0)+.106*(gazeY-.88*focus)*focus);
+      const normal=(drop+(1-drop)*max(act.close||0,blink))*(1-cheerful),shut=normal+cheerful;
+      const {cover,parts,water,skin,lashPaint}=lids[i];
+      const lower=(.34*drop+(1-.34*drop)*max(act.close||0,blink))*(1-cheerful);
+      // Keep the painted lashes during a near gaze. The travelling lids
+      // take over continuously only as a blink, smile or wink closes the eye.
+      const fade=ease(max(act.close||0,blink,cheerful)/.32);
+      skin.opacity=fade;water.opacity=.63*clamp(drop*3.6)*(1-shut)*fade;
+      for(const paint of lashPaint)paint.opacity=fade;
+      cover.visible=fade>.001;cover.scale.setScalar(cover.visible?1:.00001);
       for(const m of parts){
-        m.morphTargetInfluences[0]=normal;
+        m.morphTargetInfluences[0]=m.name.startsWith('Lower')?lower:normal;
         m.morphTargetInfluences[1]=cheerful;
       }
       const flick=.0038*sin(1.57*t)+.0023*sin(.8*t);
       const {eyeball,offset,iris}=pupils[i];
       iris.morphTargetInfluences[0]=downcast;
-      eyeball.rotation.set(.058*gazeY+.003*breath,.079*gazeX+flick,0,'YXZ');
+      const converge=clamp(focus+.62*desk);
+      eyeball.rotation.set((.065+.074*converge)*gazeY+.003*breath,
+        (.081+.039*converge)*gazeX-.016*side*converge+flick,0,'YXZ');
       offset.value.set(sin(eyeball.rotation.y)*83,sin(eyeball.rotation.x)*83);
       const touching=(hover==='ribbon-'+(i?'r':'l')||hover==='hair-'+(i?'r':'l'));
       const flutter=(react==='ribbon'&&s.side===side?.054*sin(age*8.2)*pulse:0)
@@ -642,15 +679,14 @@ window.makePortrait=function(canvas,initialHair){
     pendant.rotation.z=.018*sin(t*1.82)+.022*x-.045*turn+.042*nod*sin(age*7);
     sparkle.scale.setScalar(.06+.83*pow(max(0,cos(1.67*t-1.62)),12)+nod*.63+(hover==='gem'?.89:0));
     claspLight.scale.setScalar(.08+.67*pow(max(0,cos(1.67*t-2.36)),13)+happy*.65+(hover==='clasp'?.96:0));
-    if(engage!==zoom){zoom=engage;compose()}
     settleLocks();
     atelier?.pose(t,s,wind,yaw,joint.rotation.z);
     moments?.place(t,act);
   }
-  let zoom=0;
   function compose(){
     const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
-    const height=max(1159+zoom*93,1230*h/w);
+    // One orthographic framing, independent of what she is doing.
+    const height=max(1224,1230*h/w);
     camera.top=(645+35)*.002;camera.bottom=camera.top-height*.002;
     camera.right=height*.001*w/h;camera.left=-camera.right;camera.updateProjectionMatrix();moments?.reproject();
   }

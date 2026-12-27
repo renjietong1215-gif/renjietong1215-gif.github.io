@@ -1,56 +1,118 @@
-// A folding pocket game. A tiny outside display mirrors her petal-catching game.
+// The hinge is the shared origin of the two halves. The screen and controls
+// have the same inward-facing local normal, and meet when the lid is shut.
 window.gameScene=(S,parent,hands)=>{
   'use strict';
-  const {T,joint,mat,flat,gold,pearl,mesh,roundBox,ball,pipe,ring,set,rotate,tex,mix,clamp,smooth,windowed,local}=S;
-  const {PI,sin,cos,min,max,pow}=Math;
-  const shell=mat(0xf8a7ae,.32,.17),edge=mat(0x8a465e,.53,.22),cream=mat(0xfadacf,.24,.11);
-  const dark=mat(0x422842,.5,.16),pale=mat(0xffe1cc,.41,.03);
-  const device=joint(parent,'Petal pocket'),base=joint(device,'Base'),lid=joint(device,'Hinged display');
-  const hinge=1.116;
+  const {T,joint,mat,flat,gold,mesh,roundBox,ball,pipe,set,rotate,tex,mix,smooth,windowed,local}=S;
+  const {PI,sin,cos,min,max,floor}=Math;
+  const rose=mat(0xf1a4a6,.39,.12),seam=mat(0x864958,.53,.17),silk=mat(0xeec6bf,.42,.1);
+  const dark=mat(0x35233c,.5,.16),bronze=mat(0xbe8657,.42,.32),tea=mat(0xa9626d,.49,.07);
+  const device=joint(parent,'Petal pocket'),base=joint(device,'Key deck'),lid=joint(device,'Hinged display');
+  const hinge=1.336;
   base.rotation.x=hinge;
-  roundBox(base,'Lacquer',0,92,0,355,186,32,27,shell);
-  roundBox(base,'Bottom edge',0,92,11,342,171,16,23,cream);
-  roundBox(base,'Input plane',0,92,-18,333,164,5,20,edge);
-  roundBox(lid,'Display surround',0,-91,0,355,181,28,27,shell);
-  roundBox(lid,'Gold bezel',0,-92,12,327,162,11,22,gold);
-  roundBox(lid,'Outer display',0,-92,18,319,155,9,20,cream);
-  roundBox(lid,'Inner display',0,-92,-15,324,154,5,16,dark);
-  roundBox(lid,'Window bezel',0,-92,24,219,141,6,12,dark);
-  const mirror=tex(168,104,c=>{});mirror.generateMipmaps=false;
-  mirror.magFilter=mirror.minFilter=T.NearestFilter;
-  const c=mirror.image.getContext('2d');c.imageSmoothingEnabled=false;
-  const display=flat(0xffffff,{map:mirror});
-  mesh(lid,'Petals',new T.PlaneGeometry(204,127),display,0,-92,28);
-  rotate(mesh(lid,'Inside screen',new T.PlaneGeometry(214,135),display,0,-92,-20),0,PI,0);
-  const controls=[];
+  // Both shells are offset outwards from the mating plane. Even when shut,
+  // there is space between the recessed glass and the key caps.
+  roundBox(base,'Battery housing',0,93,18,352,174,23,25,rose);
+  roundBox(base,'Bottom inset',0,93,29,325,153,6,19,silk);
+  roundBox(base,'Inside deck',0,93,7,344,167,5,20,silk);
+  roundBox(lid,'Display housing',0,-93,16,352,174,22,25,rose);
+  roundBox(lid,'Bezel edge',0,-93,6,343,165,6,20,silk);
+  roundBox(lid,'Inset glass',0,-93,3,242,147,4,12,dark);
+  // Pearl enamel with a crescent of blossom. No second view of the game.
+  const enamel=tex(780,372,(c,w,h)=>{
+    function rounded(x,y,a,b,r){
+      c.beginPath();c.roundRect(x,y,a,b,r);c.closePath();
+    }
+    const g=c.createLinearGradient(85,0,504,h);
+    g.addColorStop(0,'#fff1e5');g.addColorStop(.32,'#fce0d7');g.addColorStop(.83,'#f1b7b9');g.addColorStop(1,'#e7a7b4');
+    rounded(2,2,w-4,h-4,46);c.fillStyle=g;c.fill();
+    c.strokeStyle='#fff1dc';c.lineWidth=4;c.stroke();
+    c.save();c.clip();
+    const wash=c.createRadialGradient(611,13,0,611,13,272);
+    wash.addColorStop(0,'#fffff976');wash.addColorStop(1,'#ffeedf00');
+    c.fillStyle=wash;c.fillRect(0,0,w,h);
+    for(let j=0;j<5;j++){
+      c.beginPath();c.ellipse(150,183,521+j*17,138+j*4,-.34,0,PI*2);
+      c.lineWidth=j?1.5:3;c.strokeStyle=j?'#fff6e18c':'#d6907877';c.stroke();
+    }
+    function blossom(x,y,r,color){
+      c.save();c.translate(x,y);c.rotate(.36);
+      for(let i=0;i<5;i++){
+        c.beginPath();c.moveTo(0,0);
+        c.bezierCurveTo(-r*.57,-r*.48,-r*.42,-r, -r*.095,-r);
+        c.lineTo(0,-.86*r);c.lineTo(r*.095,-r);
+        c.bezierCurveTo(r*.42,-r,r*.57,-r*.48,0,0);
+        c.fillStyle=color;c.fill();c.strokeStyle='#e2a27e';c.lineWidth=r*.029;c.stroke();c.rotate(PI*2/5);
+      }
+      c.beginPath();c.arc(0,0,r*.136,0,PI*2);c.fillStyle='#b77b48';c.fill();c.restore();
+    }
+    blossom(365,179,67,'#fff6e4');blossom(446,211,31,'#fcdcd5');blossom(420,128,21,'#fffae2');
+    for(const [x,y,r] of [[467,152,14],[272,219,10],[321,85,11],[530,206,6],[583,108,9],[521,129,4],[267,163,6]]){
+      c.fillStyle='#d69568';c.save();c.translate(x,y);c.beginPath();
+      for(let i=0;i<4;i++){c.lineTo(0,r);c.quadraticCurveTo(0,0,-r*.7,0);c.rotate(PI/2)}
+      c.fill();c.restore();
+    }
+    c.restore();
+  });
+  roundBox(lid,'Narrow piping',0,-93,26,335,159,4,21,bronze);
+  const back=S.receiver(flat(0xffffff,{map:enamel,alphaTest:.4,side:T.FrontSide}));
+  mesh(lid,'Enamel inlay',new T.PlaneGeometry(331,155),back,0,-93,28.25);
+  for(const side of [-1,1]){
+    for(let i=0;i<3;i++){
+      roundBox(lid,'Sound slot',side*(119+i*9),-153,28.59,4.35,12.5,1.2,2.1,tea);
+      ball(lid,'Inner speaker',side*146,-83-10*i,2,2.7,2.7,1.2,tea);
+    }
+    ball(lid,'Lid cushion',side*154,-139,1.1,5.6,5.6,1.9,silk);
+    for(const y of [-29,-153])ball(lid,'Recessed screw',side*150,y,28.54,2.62,2.62,.82,bronze);
+  }
+  const game=tex(168,104,()=>{});game.generateMipmaps=false;
+  game.magFilter=game.minFilter=T.NearestFilter;
+  const c=game.image.getContext('2d');c.imageSmoothingEnabled=false;
+  const display=flat(0xffffff,{map:game,side:T.FrontSide});
+  rotate(mesh(lid,'Inside screen',new T.PlaneGeometry(220,136),display,0,-93,.78),0,PI,0);
+  const keys=[];
+  function pin(x,y,span,r,m){
+    pipe(device,'Hinge',[[x-span/2,y,0],[x+span/2,y,0]],r,m,3,22);
+  }
+  pin(0,0,314,9,seam);pin(0,0,163,11,silk);
   for(let i=0;i<2;i++){
     const s=i?1:-1;
-    pipe(device,'Hinge',[[s*115,1,0],[s*159,1,0]],12,edge,5,22);
-    pipe(device,'Pin',[[s*121,1,0],[s*151,1,0]],12.55,gold,5,22);
-    for(let j=0;j<4;j++){
-      ball(lid,'Speaker',s*134,-77-j*10,23,2.9,2.9,1.9,edge);
-    }
-    const key=joint(base,'Trigger '+i,s*119,51,27);
-    controls.push(key);
-    if(i){
-      for(let j=0;j<4;j++)ball(key,'Key',21*cos(j*PI/2),21*sin(j*PI/2),0,10,10,6,j%2?edge:gold);
+    pin(123*s,0,74,11.2,rose);pin(94*s,0,7,11.88,gold);pin(146*s,0,8,11.88,gold);
+    const key=joint(base,'Thumb pad '+i,s*125,68,1.5);
+    keys.push(key);
+    if(i===0){
+      for(let j=0;j<4;j++)ball(key,'Action key',20*cos(j*PI/2),20*sin(j*PI/2),0,9.5,9.5,4.1,j%2?tea:bronze);
     }else{
-      roundBox(key,'Across',0,0,0,58,19,8,4,edge);
-      roundBox(key,'Vertical',0,0,1,19,58,8,4,edge);
+      roundBox(key,'Direction H',0,0,0,59,18,7,4,tea);
+      roundBox(key,'Direction V',0,0,-.8,18,59,7,4,tea);
     }
-    roundBox(base,'Shoulder key',s*154,18,18,54,25,12,7,edge);
+    roundBox(base,'Menu',s*22,127,2,29,9,6,4,tea);
+    roundBox(base,'Shoulder bumper',s*132,13,16,60,17,15,7,bronze);
   }
-  pipe(device,'Charm chain',[[168,21,1],[206,40,2],[216,69,1],[227,85,2]],2.8,gold);
-  const talisman=joint(device,'Lucky star',226,85,3);
+  const tether=joint(device,'Lanyard',171,-2,8);
+  pipe(tether,'Charm cord',[[0,0,1],[14,21,2],[21,58,2],[25,74,2]],1.56,bronze,28,6);
+  const talisman=joint(tether,'Blossom charm',25,83,2);
   for(let j=0;j<5;j++){
     const a=PI*2*j/5;
-    const o=ball(talisman,'Petal',sin(a)*10,-cos(a)*10,0,6.4,11.8,3.5,j%2?cream:shell);
+    const o=ball(talisman,'Petal',sin(a)*8,-cos(a)*8,0,6.8,11.2,3.8,j%2?silk:rose);
     o.rotation.z=-a;
   }
-  ball(talisman,'Gold center',0,0,3,5,5,4,gold);
-  const cover=joint(parent,'Quick, the notes!');
-  const page=makeLeaf(S,cover,'Decoy paper',428,563,0,'sheet');
-  let ready;
+  ball(talisman,'Charm center',0,0,3,4.5,4.5,3,gold);
+  // A cloth notebook slides onto the closed console. All its leaves stay shut.
+  const cover=joint(base,'Study journal');
+  const leather=S.receiver(mat(0x526471,.74,.03)),band=mat(0x445368,.72);
+  roundBox(cover,'Back binding',0,0,15,444,327,5,12,leather);
+  roundBox(cover,'Cream edges',0,1,0,434,315,25,11,mat(0xf9e5c9,.8));
+  roundBox(cover,'Front binding',0,0,-15,444,327,5,12,leather);
+  roundBox(cover,'Book cloth',0,156,-.1,444,18,33,6,leather);
+  roundBox(cover,'Elastic',-153,0,-17.8,17,323,3,2,band);
+  roundBox(cover,'Strap',-153,-161,-1,17,4,38,2,band);
+  roundBox(cover,'Bookmark',131,-183,2,19,58,1,1,tea);
+  for(let i=0;i<3;i++){
+    const r=mesh(cover,'Gold tooling',new T.TorusGeometry(45,1.04,5,48),gold,0,0,-18.2);
+    r.scale.y=.39;r.rotation.z=i*PI/3;
+  }
+  ball(cover,'Star',0,0,-18,4,4,1.1,gold);
+
   function screen(t,caught){
     const g=c.createLinearGradient(0,0,0,104);
     g.addColorStop(0,'#252853');g.addColorStop(.67,'#985f95');g.addColorStop(1,'#ed969d');
@@ -77,71 +139,102 @@ window.gameScene=(S,parent,hands)=>{
       dot(x,7,3,6,'#ffc4cc');dot(x+4,7,3,6,'#ffc4cc');dot(x+1,9,5,5,'#ffc4cc');dot(x+3,14,1,1,'#ffc4cc');
     }
     if(caught){dot(0,0,168,104,'#342847d0');dot(78,38,8,21,'#fff2bd');dot(79,65,6,6,'#fff2bd')}
-    mirror.needsUpdate=true;
+    game.needsUpdate=true;
   }
-  function enter(a){
-    ready=page.print(a.index);
-    a.state.frame=-1;a.state.caught=9;
-  }
-  function detect(a,byVisitor){
-    if(a.state.noticed)return;
-    a.state.caught=a.t;a.state.noticed=true;a.length=a.t+5.39;
-    if(byVisitor)a.emit('caught',{});
+  function enter(a){a.state.frame=-1}
+  function detect(a){
+    if(a.state.noticed||a.end!==null||a.t>a.length-1.6)return;
+    const start=max(1.39,a.t);
+    a.state.caught=start;a.state.noticed=true;a.length=start+6.38;
+    a.emit('caught',{});
   }
   function pose(a){
     const {t,state:m,active:z,over}=a;
-    if(!m.noticed&&(t>=9||(z==='game'&&over>.45&&t>1.25)))detect(a,t<9);
-    const elapsed=t-m.caught;
-    m.fold=smooth(.22,.67,elapsed);
-    m.drop=smooth(.51,1.42,elapsed);
-    m.grab=windowed(elapsed,.42,.84,1.02,1.55);
-    m.cover=smooth(.84,1.66,elapsed);
-    const surprised=windowed(elapsed,.02,.167,.42,.89);
-    const innocent=windowed(elapsed,1.29,2.1,3.7,4.4);
-    const lookAway=windowed(elapsed,.55,1.05,1.61,2.38);
-    const guilty=smooth(-.1,.2,elapsed);
-    const glance=windowed(t,3.27,3.53,4.03,4.47)*(1-guilty);
-    const eye=sin(t*2);
-    return {look:(-.15+.21*eye)*(1-guilty)+.69*lookAway-.78*glance,
-      down:.95*(1-guilty)*(1-glance)+.13*m.cover, gazeX:.71*eye*(1-guilty)+lookAway-.94*glance,
-      smile:.37*(1-guilty)+.88*innocent+.1*m.cover,brow:.86*surprised+.26*lookAway+.19*glance,
-      lean:.071*(1-guilty)-.037*surprised+.03*m.cover,neck:.052*(1-guilty)-.057*surprised,
-      tilt:-.053-.067*innocent+.043*surprised,spine:-.029*surprised,squint:windowed(elapsed,2.03,2.26,2.62,3.13),
-      blush:innocent,surprise:surprised,close:windowed(elapsed,.46,.55,.61,.78)};
+    if(z==='game'&&over>.49&&t>1.38)detect(a);
+    // Finishing a game alone is quiet. Only a visitor can catch her out.
+    const e=m.elapsed=t-(m.caught??11.39);
+    m.fold=smooth(.39,1.02,e);
+    m.release=smooth(.09,.44,e);
+    m.drop=smooth(.34,1.36,e);
+    m.settle=m.noticed?smooth(1.35,2.37,e):0;
+    m.hide=m.noticed?smooth(1.17,2.61,e):0;
+    const startled=m.noticed?windowed(e,.018,.138,.33,.76):0;
+    const peek=m.noticed?windowed(e,.022,.2,.36,.7):0;
+    const head=m.noticed?windowed(e,.106,.35,.51,.92):0;
+    const blush=m.noticed?windowed(e,.45,1.34,3.28,5.21):0;
+    const reach=m.noticed?windowed(e,.77,1.44,1.63,2.47):0;
+    const play=1-smooth(.03,.24,e),at=min(t,m.caught??11.39);
+    const aim=.35*sin((at-.06)*2)+.074*cos(at*3.7);
+    const leanIn=windowed(t,2.4,3.9,5.1,6.42)*play;
+    return {look:(.37+.33*aim*play+.47*reach)*(1-head),gazeX:(.22+aim*play+.68*reach)*(1-peek),
+      down:.98-.9*peek,gazeY:.974-.97*peek-.089*play*cos(at*2.7),focus:.97-.94*peek,
+      smile:.072*play+.047*blush,brow:.89*startled-.13*play-.1*reach,narrow:.61*leanIn,
+      lean:.088+.028*leanIn-.057*head+.033*m.drop,neck:.197-.175*head+.019*leanIn+.034*m.settle,
+      tilt:-.085-.021*reach+.016*leanIn,torso:.056+.023*reach,shift:13+9*reach,spine:-.02-.014*reach,
+      surprise:.62*startled,blush:.63*blush,close:.81*windowed(e,.64,.73,.77,.88)};
   }
   function place(a,mark){
     const {state:m,t,w}=a;
-    const {fold,drop,grab,cover:g}=m;
-    const elapsed=t-m.caught;
-    const f=Math.floor(min(t,m.caught+.16)*15);
-    if(m.frame!==f){screen(t,m.noticed);m.frame=f}
-    const pop=windowed(elapsed,0,.18,.26,.48);
-    set(device,677+12*sin(2.2*t)-31*drop,838+6*cos(3.87*t)+161*drop-28*pop,583-171*drop);
-    rotate(device,.078*sin(2.3*t)*(.6-.52*drop),.07*sin(1.74*t),.065*sin(t*1.72)+.12*pop+.07*drop);
-    lid.rotation.x=mix(.145,hinge-PI+.045,fold);lid.position.z=-35*fold;
-    for(let i=0;i<2;i++)controls[i].position.z=26+(1-fold)*3.8*sin(14*t+1.34*i);
-    talisman.rotation.z=.19*sin(t*4.6)+.47*pop;
-    set(cover,865-195*g,1560-676*g+9*sin(1.07*t),684);
-    rotate(cover,-.07,-.055,-.37+.322*g+.04*sin(t*.95));
-    cover.visible=g>.003;
-    const e=425*(1-w);
+    const {fold,drop,settle,release,hide:g,elapsed:e}=m;
+    const at=min(t,(m.caught??11.39)+.12),f=floor(at*15),motion=1-release;
+    if(m.frame!==f){screen(at,m.noticed);m.frame=f}
+    const station=drop*(m.noticed?1:.54);
+    const pitch=.014+.018*cos(1.64*t)*motion+.40*station+.27*settle;
+    const yaw=.071+.022*sin(.81*t)-.078*station;
+    const roll=.095+.028*cos(t*1.47)*motion-.082*drop;
+    const arc=sin(PI*fold);
+    set(device,712+6*sin(t*.74)*motion-35*station,962+4*cos(t*1.42)*motion+119*station+41*settle,839-73*station);
+    rotate(device,pitch,yaw,roll);
+    const angle=.555+.018*sin(at*1.3);
+    lid.rotation.x=mix(angle,hinge-PI,fold);
+    // The tiny playing field only exists on the recessed, inner face.
+    display.visible=fold<.8;
+    const beat=(i)=>{
+      const dt=(at+i*.13)%(i?1.43:1.07);
+      return (windowed(dt,.08,.142,.194,.3)+windowed(dt,.37,.433,.5,.606)+(!i?.73*windowed(dt,.81,.873,.91,1.02):0))*motion;
+    };
+    for(let i=0;i<2;i++)keys[i].position.z=1.55+2.48*beat(i);
+    tether.rotation.x=-pitch;tether.rotation.z=-roll+.111*sin(t*3.1)*motion+.28*arc+.1*drop;
+    talisman.rotation.z=.097*sin(t*3.46)+.31*arc;
+    // The journal starts in front of the table, below the crop. Bring it
+    // over the lid, then lower the last few millimetres onto the case.
+    set(cover,144*(1-g)-5*g,47-431*(1-g),-46-49*sin(PI*g)+245*(1-g)**3);
+    rotate(cover,.077*(1-g),0,-.082+.26*(1-g));
+    cover.visible=g>.001;
+    const blend=(a,b,v)=>a.map((p,i)=>mix(p,b[i],v));
+    const pad=(i)=>{
+      const s=i?1:-1,b=beat(i);
+      const grip=local(base,s*(151+1.4*b+(i?0:24*settle)),94+2.1*b,47.1-.7*b);
+      const rot=[pitch+hinge-.011-.18*settle,yaw+s*.008,roll+s*.013];
+      return {grip,rot,s,b};
+    };
+    const extra=496*(1-w);
     for(let i=0;i<2;i++){
-      const sign=i===0?-1:1,H=i?hands.right:hands.left;
-      const hold=local(device,sign*164,33+19*fold+4.6*sin(12.7*t+i)*(1-fold),66-38*fold);
-      const lifted=local(cover,sign*200,104,48);
-      const ratio=i?max(grab*.83,g):smooth(.39,1,g);
-      const p=hold.map((v,j)=>mix(v,lifted[j],ratio));
-      p[0]+=sign*29*grab;p[2]+=66*sin(PI*ratio);
-      H.place({pose:'keys',to:'page',curl:g,at:p,scale:.82,bend:(1-fold)*.096*sin(13*t+1.6*i),
-        rot:[.065,sign*.19,-sign*(.16+.045*sin(t*4.12)*(1-fold))],elbow:[i?1057:317,1318+e,169]});
+      const {grip,rot,s,b}=pad(i),hand=i?hands.right:hands.left;
+      const reach=i?release:0;
+      const press=local(lid,158,-84+20*fold,44+2*fold);
+      let point=blend(grip,press,reach);
+      let wrist=blend(rot,[pitch+lid.rotation.x+.018,yaw-.023,roll+.084],reach);
+      if(i){
+        point[0]+=68*sin(PI*reach);point[2]+=80*sin(PI*reach);
+      }
+      const lay=i&&m.noticed?smooth(.94,1.59,e):0;
+      const land=local(cover,189-9*settle,-58+24*settle,-48);
+      point=blend(point,land,lay);
+      point[0]+=46*sin(PI*lay);point[2]+=31*sin(PI*lay);
+      wrist=blend(wrist,[pitch+hinge-PI+.076,yaw+s*.14,roll-.193],lay);
+      hand.place({pose:'pad',to:'resting',curl:max(lay,reach),at:point,scale:.836,press:b,rot:wrist,
+        elbow:[i?1012:358,1291+extra,186]});
     }
-    if(drop<.7)mark('game',device,0,-38,50,246,174);
-    else if(g>.65)mark('decoy',cover,0,0,0,271,331);
+    if(!m.noticed&&e<0)mark('game',device,0,-45,27,238,148);
+    if(g>.62)mark('decoy',cover,0,25,-18,246,108);
   }
   function tap(a,z){
-    if(!a.state.noticed&&z!=='air'){detect(a,true);return true}
-    if(z==='decoy'){a.emit('excuse',{index:a.index});return true}
+    if(!a.state.noticed&&['game','face','cheek-l','cheek-r','eye-l','eye-r'].includes(z)){
+      detect(a);return true;
+    }
+    if(z==='decoy'){a.emit('excuse',{});return true}
     return false;
   }
-  return {enter,pose,place,tap,get ready(){return ready}};
+  return {enter,pose,place,tap};
 };
