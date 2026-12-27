@@ -8,6 +8,12 @@ window.makeMoments=options=>{
   const builders={cat:window.plushScene,brew:window.brewScene,sip:window.sipScene,read:window.paperScene,offer:window.paperScene,game:window.gameScene};
   const list=Object.keys(builders).filter(id=>!!builders[id]);
   const studios={},targets=[];
+  // A book is already close to the desk. The pot needs a steadier lift,
+  // while the little console can be picked up almost in one gesture.
+  // [hands start, settled, eyes, head, time to put away]
+  const timing={cat:[.17,1.44,.48,.93,1.63],brew:[.11,1.46,.52,.99,1.69],
+    sip:[.24,1.46,.63,1.16,1.66],read:[.16,1.37,.56,1.08,1.59],
+    offer:[.22,1.45,.61,1.12,1.73],game:[.13,1.24,.4,.88,1.53]};
   const wash=S.tex(128,128,(c,w,h)=>{
     const g=c.createRadialGradient(64,64,10,64,64,64);
     g.addColorStop(0,'#54173357');g.addColorStop(.54,'#6f16363c');g.addColorStop(1,'#68153100');c.fillStyle=g;c.fillRect(0,0,w,h);
@@ -37,6 +43,7 @@ window.makeMoments=options=>{
     parent.visible=true;
     cur={id,index,user,parent,view,t:0,dt:0,w:0,start:now,length:lengths[id],end:null,
       active:'',over:0,state:{},emit:(type,extra)=>listener(type,{id,...extra})};
+    cur.inflection=Math.sin(now*1.927);
     cur.view.enter?.(cur);listener('start',{id,index,user});
   }
   function finish(){
@@ -71,13 +78,14 @@ window.makeMoments=options=>{
     // The eyes find the object before it comes up. Keep the camera locked,
     // and let the gaze linger until after the wrists have lowered.
     const release=a.end===null?1:1-smooth(a.end,a.end+.46,now);
-    const lowerAt=a.length-1.63;
+    const [start,settle,fix,tilt,lower]=timing[a.id];
+    const lowerAt=a.length-lower;
     // Extending the duration after lowering starts would restore a full grip
     // in one frame. Late taps can still acknowledge the visitor.
     a.lowering=a.end!==null||a.t>=lowerAt;
-    const held=windowed(a.t,.23,1.46,lowerAt,a.length-.27)*release;
-    const gaze=windowed(a.t,0,.67,a.length-.82,a.length)*release;
-    const body=windowed(a.t,.09,1.09,a.length-1.12,a.length)*release;
+    const held=windowed(a.t,start,settle,lowerAt,a.length-.27)*release;
+    const gaze=windowed(a.t,0,fix,a.length-.82,a.length)*release;
+    const body=windowed(a.t,.09,tilt,a.length-1.12,a.length)*release;
     a.w=held;
     a.active=visibleZone;a.over=now-hoverStart;
     const side=a.id==='read'?-1:a.id==='offer'?-1:1;

@@ -217,23 +217,51 @@
     if(!loaded||running||!inView||document.hidden)return;
     running=true;last=0;requestAnimationFrame(frame);
   }
+  // A glance has a short acquisition delay and a minimum fixation time.
+  // Direct dragging remains independent of attention.
+  let markX=0,markY=0,nextFix=0,watching=false,arrived=-20,visit=0;
+  function notice(st,dt,active){
+    if(active!==watching){
+      watching=active;
+      nextFix=clock+(active?.062:.138);
+      if(active&&clock-arrived>2.6){arrived=clock;visit++}
+    }
+    if(clock>=nextFix){
+      const delta=Math.hypot(markX-x,markY-y);
+      if(!watching||delta>.055){
+        markX=x;markY=y;
+        nextFix=clock+(press?.054:delta>.45?.097:.162);
+      }
+    }
+    const follow=rate=>1-Math.exp(-dt*rate);
+    st.interest=((active?1:0)-(st.interest||0))*follow(active?10:3.8)+(st.interest||0);
+    st.age+=dt;
+    if(st.responses?.length&&st.age>3.5)st.responses.length=0;
+    st.ack=((st.age<1.45?1:0)-(st.ack||0))*follow(st.age<1.45?7.7:2.7)+(st.ack||0);
+    const eyes=follow(watching?22:9.7),neck=follow(watching?5.1:3.3);
+    st.gazeX+=(markX-st.gazeX)*eyes;st.gazeY+=(markY-st.gazeY)*eyes;
+    st.x+=(st.gazeX-st.x)*neck;st.y+=(st.gazeY-st.y)*neck;
+    st.arrival=clock-arrived;
+    st.visit=visit;
+  }
   function frame(now){
     if(!inView||document.hidden){running=false;return}
     if(last&&now-last<15){requestAnimationFrame(frame);return}
     const dt=last?Math.min(.12,(now-last)*.001):.016;last=now;
     if(!paused)clock+=dt;
     if(!press&&now>releaseAt)turn*=Math.exp(-dt*5.4);
-    if(now>quietAt){x=0;y=0}
+    if(!press&&now>quietAt){x=0;y=0}
     if(girl){
-      const st=girl.state,k=1-Math.exp(-dt*6);
+      const st=girl.state;
       if(!paused&&look.motion){
         daily?.tick();
-        st.interest=((now<quietAt||press)?1:0)*k+(st.interest||0)*(1-k);
-        const glance=1-Math.exp(-dt*14);
-        st.gazeX+=(x-st.gazeX)*glance;st.gazeY+=(y-st.gazeY)*glance;
-        st.x+=(st.gazeX-st.x)*k;st.y+=(st.gazeY-st.y)*k;st.age+=dt;
+        notice(st,dt,!!press||now<quietAt);
       }
-      if(!look.motion){st.x=st.y=st.gazeX=st.gazeY=st.turn=st.trailing=0;st.age=10}
+      if(!look.motion){
+        st.x=st.y=st.gazeX=st.gazeY=st.turn=st.trailing=st.ack=st.interest=0;
+        st.age=st.arrival=10;st.responses=[];st.react='';
+        watching=false;markX=markY=0;arrived=-20;
+      }
       const follow=1-Math.exp(-dt*(press?12:7.5));
       st.turn+=((look.motion?turn:0)-st.turn)*(paused?1:follow);
       st.trailing+=(st.turn-st.trailing)*(paused?1:1-Math.exp(-dt*5.7));
@@ -250,9 +278,21 @@
   reduce.addEventListener('change',e=>{daily?.resetPause();paused=e.matches;setPaused();dirty=true;start()});
   new IntersectionObserver(([entry])=>{inView=entry.isIntersecting;mostlyInView=entry.intersectionRatio>=.54;if(inView)start()},{threshold:[0,.54]}).observe(stage);
   document.addEventListener('visibilitychange',()=>{updateScroll();start()});
+  let lastBurst=-5,reactionNumber=0;
   function react(kind,u,v,fx){
-    if(!paused&&look.motion&&girl){girl.state.react=kind;girl.state.age=0}
-    if(!paused&&look.petals)weather.burst(u,v,fx);
+    if(!paused&&look.motion&&girl){
+      const st=girl.state,list=st.responses??=[];
+      st.react=kind;st.age=0;
+      while(list.length&&clock-list[0].at>3.5)list.shift();
+      const side=st.side||1;
+      if(!list.some(e=>e.kind===kind&&e.side===side&&clock-e.at<.51)){
+        if(list.length>7)list.shift();
+        list.push({kind,side,at:clock,variant:(++reactionNumber*.618)%1});
+      }
+    }
+    if(!paused&&look.petals&&clock-lastBurst>.36){
+      weather.burst(u,v,fx);lastBurst=clock;
+    }
     dirty=true;start();
   }
   function recommend(){
@@ -345,6 +385,7 @@
   if(girl?.moments){
     daily=wireDaily({girl,stage,canvas,touch,t,$,react,recommend,showLook,time:()=>clock,
       quiet:()=>{greeting.hidden=true;hideLook()},
+      isPaused:()=>paused,
       resume:()=>{const wasPaused=paused;paused=false;setPaused();dirty=true;start();return wasPaused},
       restore:(stop=true)=>{if(stop)paused=true;setPaused();dirty=true;start()},
       canAuto:()=>window.top===window&&mostlyInView&&look.motion&&look.daily!==false&&!reduce.matches&&!press&&

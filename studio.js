@@ -5,6 +5,18 @@ window.makeStudio=({T,scene,group,root,head,frame,canvas,camera,skull,coatZ,dres
   const smooth=(a,b,t)=>{const v=clamp((t-a)/(b-a));return v*v*(3-2*v)};
   const windowed=(t,a,b,c,d)=>smooth(a,b,t)*(1-smooth(c,d,t));
   const mix=(a,b,f)=>a+(b-a)*f;
+  const blink=(t,at,span=1)=>windowed((t-at)/span,-.104,-.014,.021,.171);
+  // [arrival, position, travel time] along a line of print or a playing
+  // field. The gaps between arrivals are still fixations, not drift.
+  function track(t,keys){
+    let v=keys[0][1];
+    for(let i=1;i<keys.length;i++){
+      const [stop,value,travel=.125]=keys[i];
+      if(t<stop)return mix(v,value,smooth(stop-travel,stop,t));
+      v=value;
+    }
+    return v;
+  }
   const P=(x=0,y=0,z=0)=>new T.Vector3(x,-y,z);
   const coord=v=>[v.x,-v.y,v.z];
   const set=(item,x,y,z)=>{item.position.set(x,-y,z);return item};
@@ -112,7 +124,7 @@ window.makeStudio=({T,scene,group,root,head,frame,canvas,camera,skull,coatZ,dres
     return material;
   }
   const kit={T,scene,group,root,head,frame,canvas,camera,skull,coatZ,dressArm,renderer,readOutfit,
-    clamp,smooth,windowed,mix,receiver,contact,P,coord,set,joint,table,local,rotate,mat,flat,gold,ivory,walnut,porcelain,pearl,tex,
+    clamp,smooth,windowed,mix,blink,track,receiver,contact,P,coord,set,joint,table,local,rotate,mat,flat,gold,ivory,walnut,porcelain,pearl,tex,
     mesh,ball,roundBox,ring,lathe,pipe,join,surface,point};
   return kit;
 };

@@ -115,13 +115,22 @@
       const sip=max(windowed(t,3.78,4.73,5.48,6.14),windowed(extra,1.53,2.31,2.71,3.16));
       const enjoy=max(windowed(t,5.58,6.67,7.53,8.68),windowed(extra,2.82,3.53,4.03,4.9));
       m.lift=lift;m.sip=sip;m.enjoy=enjoy;
-      const windowLook=max(windowed(t,6.09,7.21,8.93,10.03),windowed(extra,3.15,3.88,4.77,5.46))*(1-sip);
+      const another=windowed(extra,0,.72,2.96,3.38);
+      const windowLook=max(windowed(t,6.24,7.36,8.93,10.03)*(1-another),windowed(extra,3.26,4.07,4.87,5.46))*(1-sip);
+      const eyes=max(windowed(t,6.09,6.48,8.96,9.24)*(1-another),windowed(extra,3.21,3.62,4.72,5.18));
+      const warm=windowed(t,2.32,2.86,3.04,3.7);
+      const swallow=max(windowed(t,5.47,5.83,5.97,6.48),windowed(extra,2.68,2.86,3.16,3.41));
+      const release=max(windowed(t,6.19,6.91,7.34,8.46),windowed(extra,3.14,3.7,4.08,4.83));
+      const aftertaste=windowed(t,7.47,7.98,8.56,9.32)*(1-another);
       return {down:.89*(1-windowLook),look:.29-.22*lift-.94*windowLook,
-        focus:(.86-.23*lift)*(1-windowLook),gazeY:.92-.89*windowLook,gazeX:.38-.28*lift-1.23*windowLook,
+        focus:(.86-.23*lift)*(1-eyes),gazeY:.92-.95*eyes-.18*aftertaste,gazeX:.38-.28*lift-1.23*eyes+.23*aftertaste,
         torso:.027-.064*windowLook,shift:11-15*windowLook,
-        lean:.041+.045*lift,neck:.123*(1-lift)*(1-windowLook)+.021*lift-.046*sip,tilt:-.074+.018*enjoy,
-        close:max(windowed(t,3.56,4.12,5.86,6.67),windowed(extra,1.43,1.93,2.99,3.61)),
-        smile:.085*(1-lift)+.22*enjoy,brow:.11*enjoy};
+        lean:.041+.045*lift-.016*release+.012*warm,neck:.123*(1-lift)*(1-windowLook)+.021*lift-.046*sip+.022*swallow-.021*release,
+        tilt:-.074+.036*enjoy-.022*aftertaste,spine:.01*release,
+        close:max(windowed(t,3.66,3.99,5.89,6.51),windowed(extra,1.43,1.89,2.99,3.61)),
+        blink:max(S.blink(t,1.94,.94),S.blink(t,9.07,1.06)*(1-another)),
+        smile:.071*(1-lift)+.25*release+.28*aftertaste+.34*windowed(extra,3.74,4.12,4.68,5.35),
+        purse:.68*lift+.31*warm+.14*swallow,asym:.27*release-.24*warm,brow:.13*enjoy-.26*warm};
     }
     function place(a,mark){
       const {t,state:{lift,sip,enjoy}}=a;
@@ -239,15 +248,24 @@
       const slow=windowed(t,8.67,9.56,13.68,14.68);
       const resume=windowed(inspection,3.83,4.57,6.95,7.8);
       const pour=max(first,slow,resume)*(1-smooth(.02,.43,peek));
-      const circle=2.83*t+.23*sin(t*2.8);
+      const circle=2.71*t+.22*sin(t*2.03)+.44*sin(.93*t)-.18*first;
       m.peek=peek;m.pour=pour;m.first=first;m.circle=circle;
-      const inspect=windowed(t,5.85,6.16,6.67,7.19);
-      // Hold her gaze on the stream. She leans closer while the bed blooms.
-      return {down:.99,focus:.966,gazeY:.986,look:-.12-.17*pour+.21*peek,
-        gazeX:.041-.09*pour+.133*sin(circle)*pour+.085*peek,torso:-.034+.048*peek,shift:-16+29*peek,
-        lean:.035+.209*peek+.022*pour,spine:.023-.034*peek,
-        neck:.168-.063*peek+.017*pour,tilt:-.059-.046*peek,
-        brow:.21*peek-.12*pour,narrow:.81*inspect,smile:.086*smooth(7.67,9.22,t)+.103*smooth(13.9,14.7,t)};
+      const inspect=max(windowed(t,5.85,6.16,6.67,7.19),windowed(inspection,1.47,1.89,2.31,2.73));
+      // Check the tip, then the bloom. Hesitate over the bubbles and
+      // straighten very slightly before starting the longer pour.
+      const tip=max(windowed(t,1.02,1.28,1.73,1.94),windowed(t,8.35,8.58,9.24,9.61),
+        windowed(t,13.19,13.46,13.87,14.13))*(1-peek);
+      const closer=max(windowed(t,4.9,5.71,6.09,6.35),windowed(inspection,.86,1.22,1.73,1.92));
+      const relief=max(windowed(t,6.86,7.66,8.11,9.36),windowed(inspection,2.29,3,3.33,4.1));
+      const finished=smooth(13.88,14.86,t)*(1-peek);
+      return {down:.99,focus:.948-.125*tip,gazeY:.973-.21*tip-.08*closer,look:-.12-.17*pour+.21*peek-.24*tip,
+        gazeX:.041-.09*pour+.071*sin(circle-.22)*pour+.085*peek-.43*tip+.193*closer-.165*inspect,
+        torso:-.034+.048*peek,shift:-16+29*peek+7*closer,
+        lean:.035+.204*peek+.022*pour+.013*closer-.008*inspect,spine:.023-.034*peek,
+        neck:.168-.063*peek+.017*pour+.021*inspect-.018*tip,tilt:-.059-.046*peek-.033*closer+.029*relief,
+        blink:max(S.blink(t,3.98,.96),S.blink(t,8.28,1.12),S.blink(t,12.06),S.blink(t,14.58,.96)),
+        brow:.16*peek-.15*pour+.38*closer-.28*inspect+.29*relief,narrow:.77*inspect,
+        purse:.27*inspect,asym:-.37*closer+.36*relief,smile:.32*relief+.069*slow+.31*finished};
     }
     function place(a,mark){
       const {t,w,state:m}=a;

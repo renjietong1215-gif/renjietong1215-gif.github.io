@@ -243,6 +243,14 @@
   function reading(S,parent,hands){
     const {set,rotate,local,smooth,windowed,mix}=S;
     const {volume,show,start,bend,ribbon,count}=bindBook(S,parent);
+    // Read from her left to her right (reversed from the visitor's side).
+    // A short regression to the figure interrupts the second column.
+    const lines=[
+      [0,.33],[.347,.19],[.697,.068],[1.11,-.09],[1.32,.27,.109],[1.78,.048],
+      [2.12,-.091],[2.41,-.298],[2.94,-.414],[3.45,-.573],[3.83,-.433],
+      [4.71,-.56],[5.26,-.687],[5.48,-.313],[5.91,-.486],[6.56,-.625],
+      [6.91,-.369],[7.47,-.51],[8.65,-.68]
+    ];
     function enter(a){
       a.index=(a.index+count)%count;
       show(a.index);a.state.nextAt=6.28;a.state.since=1.12;
@@ -270,27 +278,29 @@
       }
       m.flip=f;m.reach=windowed(dt,0,.45,1.32,2.01);
       m.lift=windowed(dt,.12,.82,.99,1.79);
-      const phase=max(0,t-m.since);
-      // Short fixations, a quick return along the line, a longer pause
-      // over a figure. She keeps looking down through a page turn.
-      const line=phase%2.26;
-      const scan=.5-.22*smooth(.22,.31,line)-.29*smooth(.61,.69,line)-.19*smooth(1.22,1.29,line)-.3*smooth(1.68,1.79,line)+smooth(2.14,2.26,line);
-      const across=smooth(2.13,2.32,phase),shift=mix(.29,-.29,across),inspect=windowed(phase,2.4,3.52,4.73,5.49);
-      const direction=m.back?-1:1;
-      const fixation=mix(-.18+shift+scan*.46,-.18+direction*(f-.5)*1.06,m.reach);
-      const settle=windowed(t,1,2.91,9.24,11.26);
-      return {down:.99,focus:.994,gazeY:.984+.016*across+.022*inspect,look:-.49-.26*across+.095*m.lift,gazeX:fixation,
-        lean:.098+.031*inspect+.009*settle+.006*cos(1.31*t),neck:.223+.025*inspect+.016*across-.018*m.lift,
-        tilt:-.108+.017*settle+.012*inspect+.016*m.lift,torso:-.075,spine:.027+.007*settle,shift:-24-11*settle,
-        brow:-.16-.21*inspect+.09*m.reach,narrow:.42*inspect,smile:.006};
+      const phase=max(0,t-m.since)*[1,.919,1.12,.955,1.02,.958][a.index];
+      const across=smooth(2.16,2.71,phase),direction=m.back?-1:1;
+      const inspect=m.inspect=windowed(phase,2.55,3.83,4.47,5.48)*(1-m.lift);
+      const recognize=windowed(phase,4.06,4.65,4.96,5.55)*(1-m.reach);
+      const fixation=mix(S.track(phase,lines),-.18+direction*(f-.5)*1.06,m.reach);
+      const settle=windowed(t,1,2.91,9.24,11.26),follow=across*(1-m.lift);
+      const glance=S.blink(phase,2.23,1.06)*(1-m.reach);
+      return {down:.99,focus:.952+.04*follow,gazeY:.87+.113*follow-.086*inspect,
+        look:-.49-.26*follow+.095*m.lift,gazeX:fixation,
+        lean:.098+.036*inspect+.009*settle+.003*cos(1.31*t),neck:.219+.019*inspect+.019*follow-.021*m.lift,
+        tilt:-.108+.017*settle+.042*inspect+.016*m.lift,torso:-.075+.011*inspect,spine:.027+.007*settle,shift:-24-11*settle,
+        blink:max(glance,S.blink(dt,1.32,.98),S.blink(phase,6.71,.93)*(1-m.reach)),
+        brow:-.11-.32*inspect+.09*m.reach+.45*recognize,narrow:.44*inspect,
+        smile:.009+.27*recognize,asym:.46*recognize-.15*inspect,purse:.22*inspect};
     }
     function place(a,mark){
       const {state:m,w:held,t}=a;
       const fl=m.lift,reach=m.reach,dir=m.back?-1:1;
       const settle=windowed(t,1.03,3.15,9.74,11.43);
-      const px=.752+.28*(1-held)+.021*cos(t*.94)-.046*fl;
+      const close=m.inspect;
+      const px=.752+.28*(1-held)+.014*cos(t*.94)-.046*fl-.034*close;
       const ry=-.069-.021*settle+.029*fl,rz=-.105+.033*settle+.021*sin(t*.689)-.042*dir*fl;
-      set(volume,562-16*settle+3.7*sin(t*.85)+11*dir*fl,930+10*settle+4*cos(1.56*t)-11*fl,850+12*settle+5*sin(t*.9));
+      set(volume,562-16*settle+3.7*sin(t*.85)+11*dir*fl+5*close,930+10*settle+3*cos(1.56*t)-11*fl-19*close,850+12*settle+4*sin(t*.9)-15*close);
       rotate(volume,px,ry,rz);
       ribbon.rotation.x=-px*.69;ribbon.rotation.z=-.07+.065*sin(t*1.9)+dir*.19*fl;
       if(m.flipping)bend(m.back?1-m.flip:m.flip);
@@ -355,16 +365,26 @@
     function pose(a){
       const {state:m,t}=a;
       const give=m.give=smooth(1.13,3.54,t)*(1-smooth(10.41,11.86,t));
-      const glance=smooth(.89,2.45,t)*(1-smooth(9.93,11.18,t));
+      const check=windowed(t,5.16,5.36,6.22,6.381);
+      const glance=windowed(t,1.43,1.62,9.78,10.09)*(1-.87*check);
+      const lift=windowed(t,1.54,2.34,9.92,10.81)*(1-.76*windowed(t,5.31,5.84,6.29,6.92));
+      const invite=windowed(t,2.47,2.8,2.87,3.37);
+      const wait=windowed(t,3.53,4.79,5.53,7.16);
+      const adjust=m.adjust=windowed(t,5.67,6.47,6.94,8.55);
+      const ask=windowed(t,6.31,6.89,7.25,8.56);
       if(!m.shown&&give>.84){m.shown=true;a.emit('offer',{index:a.index})}
-      return {look:-.52*(1-glance),gazeX:-.57*(1-glance),down:.89*(1-glance),focus:.86*(1-glance),
-        gazeY:.97*(1-glance),lean:.055+.035*give,neck:.092*(1-glance),
-        smile:.38*glance+.18*windowed(t,2.46,3.53,3.9,5.61),brow:.12*glance,tilt:-.062*give,spine:.013,shift:-14};
+      return {look:-.52*(1-lift),gazeX:-.57*(1-glance)+.24*check,down:.89*(1-lift),focus:.86*(1-glance),
+        gazeY:.97*(1-glance)+.095*wait,lean:.055+.035*give+.015*invite-.015*wait,
+        neck:.092*(1-lift)+.049*invite+.024*wait-.012*ask,
+        smile:.33*lift+.39*windowed(t,2.06,2.99,3.18,4.42)+.33*ask,
+        blink:max(S.blink(t,1.427),S.blink(t,5.204,.97),S.blink(t,9.84,1.22)),
+        asym:.39*ask-.21*invite,brow:.13*lift+.39*ask-.18*check,tilt:-.062*give+.049*wait+.037*ask,
+        spine:.013,shift:-14+3*ask};
     }
     function place(a,mark){
-      const {t,state:{give:g}}=a;
-      const rx=-.39*(1-g)-.105*g,ry=.19-.074*g,rz=-.14+.29*g+.014*sin(t*1.05);
-      set(folio,542+90*g,1041-188*g+3.2*cos(t*1.43),565+248*g);
+      const {t,state:{give:g,adjust}}=a;
+      const rx=-.39*(1-g)-.105*g,ry=.19-.074*g,rz=-.14+.29*g+.009*sin(t*1.05)-.052*adjust;
+      set(folio,542+90*g+13*adjust,1041-188*g+2.5*cos(t*1.43)-11*adjust,565+248*g+12*adjust);
       rotate(folio,rx,ry,rz);
       hands.left.place({at:local(folio,-176.03,153.4,23.74),scale:.885,pose:'page',basis:folio,rot:[-0.0235,-0.7589,0.365]});
       hands.right.place({at:local(folio,149.69,239.94,26.61),scale:.89,pose:'ledge',basis:folio,rot:[0.1804,0.5639,-0.2432]});

@@ -17,7 +17,7 @@ window.wireDaily=api=>{
   const rotation=['cat','read','brew','sip','offer','game'];
   const owner=location.hostname==='127.0.0.1'&&location.pathname.startsWith('/preview/')&&window!==window.parent;
   let mode='',take=-1,autoAt=13,idx=0,tip=0,hover='',at=0,lastTip=-30,lastPaper=-1,bookmark=0,lastHello=0;
-  let hoverAck=false,temporarilyPlaying=false;
+  let hoverAck=false,temporarilyPlaying=false,returning=false;
   // A shared link can open a public activity once. Appearance is never read
   // from the URL, and the normal visibility and reduced-motion rules apply.
   const shared=new URLSearchParams(location.search).get('moment');
@@ -79,6 +79,7 @@ window.wireDaily=api=>{
   function affection(zone,wave){
     // Let the hearts rise beside the plush to keep the bead eyes visible.
     const side=zone.endsWith('-r')||zone==='cat'?1:-1;
+    girl.state.side=side;
     const key=(wave?'paw-':'ear-')+(side>0?'r':'l');
     const mark=m.targets.find(o=>o.name===key);
     const dx=(canvas.getBoundingClientRect().left-stage.getBoundingClientRect().left)/stage.clientWidth;
@@ -86,26 +87,66 @@ window.wireDaily=api=>{
     const v=mark?mark.v+(wave?.024:.06):.68;
     react(wave?'happy':'smile',u,v,'heart');
   }
+  // A little memory for this visit only. If she has just tried to hide
+  // the console or poured this cup, use that context the next time.
+  const visits={};
+  let lastPaw='',pawTime=-10,lastPour=-100,started=0,checks=0,excuses=0;
   function notify(type,d){
-    if(type==='start'){active(d.id);if(d.id==='offer')lastPaper=d.index}
+    if(type==='start'){
+      active(d.id);started=time();
+      visits[d.id]=(visits[d.id]||0)+1;
+      if(d.id==='offer')lastPaper=d.index;
+      if(d.id==='game')excuses=0;
+      if(d.id==='brew')checks=0;
+    }
     if(type==='end'){
-      active('');autoAt=time()+16+Math.random()*10;
+      if(d.id==='brew'&&time()-started>=7.1)lastPour=time();
+      active('');autoAt=time()+(returning?49:16+Math.random()*10);returning=false;
       queueMicrotask(()=>{if(!m.current&&temporarilyPlaying){temporarilyPlaying=false;restore()}});
     }
     if(type==='offer'){
       take=d.index;translate();
-      say('这篇给你，\n要看看吗？','I set this one aside for you.',4000);
+      if(visits.offer%3===2)say('这一篇呢？\n看看这张图。','How about this one? Take a look at the figure.',4000);
+      else if(visits.offer%3===0)say('如果用得上，\n引文也备好了。','Citing this one? The BibTeX is ready.',4000);
+      else say('这篇给你，\n要看看吗？','I set this one aside for you.',4000);
     }
     if(type==='page')bookmark=d.index;
     if(type==='take'){accept(d.index)}
     if(type==='pet')affection(d.zone,false);
-    if(type==='paw'){affection(d.zone,true);say('小爪子也想\n和你打招呼。','A tiny paw says hello.')}
-    if(type==='caught'){setTimeout(()=>{if(mode==='game')say('咦？什么时候\n过来的呀？','Oh! How long have you been here?')},460)}
-    if(type==='excuse')say('我在复习……\n量子力学。','I was just… revising quantum mechanics.');
-    if(type==='sip')say(d.zone==='steam'?'还有点烫，\n慢慢喝。':'这一口有一点花香。',d.zone==='steam'?'Still steaming. Give it a moment.':'A little floral on the finish.');
+    if(type==='paw'){
+      affection(d.zone,true);
+      if(time()-pawTime<4&&lastPaw!==d.zone)say('这边也要握手。','This paw too!');
+      else if(time()-pawTime<4)say('再握一下？','One more shake?');
+      else if(visits.cat%2===0)say('它认得你了。','It remembers you.');
+      else say('小爪子也想\n和你打招呼。','A tiny paw says hello.');
+      lastPaw=d.zone;pawTime=time();
+    }
+    if(type==='caught'){
+      const seen=visits.game;
+      setTimeout(()=>{
+        if(mode!=='game'||seen!==visits.game||excuses)return;
+        if(seen%2===0)say('你什么时候\n又回来的呀？','Oh, you’re back already?');
+        else say('咦？什么时候\n过来的呀？','Oh! How long have you been here?');
+      },460);
+    }
+    if(type==='excuse'){
+      if(excuses++===0)say('我在复习……\n量子力学。','I was just… revising quantum mechanics.');
+      else say('好啦，就玩了\n一小会儿。','All right, just one little game.');
+    }
+    if(type==='sip'){
+      if(d.zone==='steam')say('还有点烫，\n慢慢喝。','Still steaming. Give it a moment.');
+      else if(m.time<3.63)say('闻到了吗？\n有点像茉莉。','Can you smell the jasmine?');
+      else if(time()-lastPour<54)say('这次好像\n没那么苦了。','Less bitter this time, I think.');
+      else if(m.time>6.91)say('再尝一小口。','Just one more sip.');
+      else say('这一口有点花香。','A little floral on the finish.');
+    }
     if(type==='brew'){
       if(d.zone==='pot')say('慢慢绕圈，\n水流再细点。','Small circles. Keep the stream steady.');
-      if(d.zone==='filter')say('第一次手冲，\n闷蒸够了吗？','My first pour-over. Is it ready?');
+      if(d.zone==='filter'){
+        if(checks++>0)say('嘘，你看，\n还有小气泡。','Look, a few more bubbles.');
+        else if(visits.brew===1)say('第一次手冲，\n闷蒸够了吗？','My first pour-over. Is it ready?');
+        else say('这次我慢一点。','A little slower this time.');
+      }
       if(d.zone==='server')say('再等一会儿，\n马上就好。','Just a few more drops.');
     }
   }
@@ -117,7 +158,9 @@ window.wireDaily=api=>{
     if(intro.hidden||!Object.hasOwn(options,id))return;
     hide();clear();quiet();
     if(id==='rest'){
-      m.stop(true);restore(false);autoAt=time()+49;return;
+      returning=!!m.current;
+      m.stop(temporarilyPlaying||api.isPaused());
+      restore(false);autoAt=time()+49;return;
     }
     if(user&&resume())temporarilyPlaying=true;
     const count=profile.papers.length;
@@ -203,7 +246,10 @@ window.wireDaily=api=>{
     }else if(z==='face'){
       react('nod',u,v,'star');
       const words=[['窗边的位置给你留着呢。','I saved you the window seat.'],['今天想读哪一篇？','What shall we read today?'],['要一起喝杯咖啡吗？','Coffee together?']];
-      say(...words[lastHello++%words.length]);
+      if(mode==='read')say('等我读完\n这一小段。','Just one more paragraph.');
+      else if(mode==='cat')say('要不要摸摸\n它的耳朵？','Want to pet its ears?');
+      else if(mode==='brew')say('你也来一杯吗？','Would you like a cup too?');
+      else say(...words[lastHello++%words.length]);
     }else{
       react('breeze',u,v,'petal');
     }

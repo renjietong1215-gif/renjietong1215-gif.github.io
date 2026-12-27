@@ -19,7 +19,7 @@ window.makePortrait=function(canvas,initialHair){
   const texture=new T.CanvasTexture(atlas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
   let outfit=null,wind=0;
   const gusset={value:new T.Vector4()};
-  const dye={value:new T.Color(initialHair)},cheeks={value:0};
+  const dye={value:new T.Color(initialHair)},cheeks={value:0},breathLip={value:new T.Vector2()};
 
   const paintMat=new T.MeshBasicMaterial({map:texture,side:T.DoubleSide,alphaTest:.22});
   const lidMat=paintMat.clone();
@@ -31,8 +31,9 @@ window.makePortrait=function(canvas,initialHair){
   const hairMat=paintMat.clone();hairMat.side=T.FrontSide;
   // Lightness-preserving pigment tint. The artist's original, sunlit pink is the neutral swatch.
   hairMat.onBeforeCompile=shader=>{
+    shader.uniforms.lips=breathLip;
     shader.uniforms.roseBlush=cheeks;shader.uniforms.armSpace=gusset;shader.uniforms.dye=dye;shader.uniforms.hairPaint={value:paintMask};
-    shader.fragmentShader='uniform sampler2D hairPaint; uniform vec4 armSpace; uniform vec3 dye; uniform float roseBlush;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+    shader.fragmentShader='uniform vec2 lips; uniform sampler2D hairPaint; uniform vec4 armSpace; uniform vec3 dye; uniform float roseBlush;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
       vec3 rgb=diffuseColor.rgb;
       float l=dot(rgb,vec3(.30,.55,.15));
@@ -66,6 +67,24 @@ window.makePortrait=function(canvas,initialHair){
         if(pt.x>332. && pt.x<1035.)maskVal*=1.-.7*smoothstep(.095,.188,rgb.g-rgb.b);
       }
       diffuseColor.rgb=mix(rgb,pigment,maskVal*amount);
+      // The opening follows the lip edge in facial UVs, including the
+      // asymmetric smile. Keep the original highlights on the lower lip.
+      if(lips.x>.007&&pt.x>650.&&pt.x<742.&&pt.y>431.&&pt.y<480.){
+        float x=pt.x-695.;
+        float y=pt.y-(455.2-.197*x-.00552*x*x);
+        float width=mix(20.,34.,lips.y)*(.66+.34*sqrt(lips.x));
+        float arc=max(0.,1.-x*x/(width*width));
+        float gap=lips.x*pow(arc,.81)*14.;
+        float q=y+.31*gap;
+        float inner=q/max(gap,.1);
+        float aa=max(.81,.57*fwidth(y));
+        float lipMask=smoothstep(-aa,aa,q)*(1.-smoothstep(gap-aa,gap+aa,q));
+        vec3 shade=mix(vec3(.18,.026,.032),vec3(.49,.094,.092),smoothstep(.11,.86,inner));
+        shade=mix(shade,vec3(.859,.217,.208),.62*smoothstep(.46,.94,inner-.18*(1.-arc)));
+        float light=(1.-smoothstep(.17,.36,inner))*smoothstep(.12,.77,arc);
+        shade=mix(shade,vec3(1.,.8,.7),light*sqrt(lips.y)*smoothstep(2.,6.,gap));
+        diffuseColor.rgb=mix(diffuseColor.rgb,shade,lipMask*smoothstep(.04,1.9,gap));
+      }
       if(roseBlush>.002&&pt.y>325.&&pt.y<488.&&pt.x>495.&&pt.x<837.){
         vec2 a=(pt-vec2(580.,412.))/vec2(47.,27.);
         vec2 b=(pt-vec2(773.,374.))/vec2(46.,26.);
@@ -416,6 +435,29 @@ window.makePortrait=function(canvas,initialHair){
   };
   expression(face,'Reading gaze',attentive);
 
+  // Unilateral lift at the corner of the mouth and the matching cheek.
+  // A second independent target relaxes the lip line during close work.
+  expression(face,'Half smile',(x,y)=>{
+    const u=.978*(x-694)-.208*(y-450),v=.208*(x-694)+.978*(y-450);
+    const edge=exp(-sq((abs(u)-36)/23)-sq(v/16));
+    const cheek=exp(-sq((abs(u)-78)/35)-sq((v+41)/24));
+    const dx=2.6*edge+.76*cheek,dy=-Math.tanh(u/22)*(3.8*edge+3.1*cheek);
+    return [.978*dx+.208*dy,.978*dy-.208*dx,Math.tanh(u/27)*(edge+2.1*cheek)];
+  });
+  expression(face,'Purse lips',(x,y)=>{
+    const u=.978*(x-694)-.208*(y-450),v=.208*(x-694)+.978*(y-450);
+    const lip=exp(-sq(u/55)-sq(v/19)),edge=exp(-sq((abs(u)-36)/23)-sq(v/16));
+    const dx=-.34*u*lip,dy=-.263*v*lip+1.77*edge;
+    return [.978*dx+.208*dy,.978*dy-.208*dx,6*lip];
+  });
+
+  expression(face,'Release jaw',(x,y)=>{
+    const u=.978*(x-694)-.208*(y-450),v=.208*(x-694)+.978*(y-450);
+    const jaw=exp(-sq(u/78)-sq((v-54)/44)),lip=exp(-sq(u/33)-sq((v-10)/14));
+    const value=4.3*jaw+2.1*lip;
+    return [.207*value,.978*value,1.1*lip-1.6*jaw];
+  });
+
   // Both lids wrap around a corneal cap. The lid margins meet at a lower
   // position during an ordinary blink than they do during a smiling squint.
   const lids=[],pupils=[];
@@ -480,7 +522,7 @@ window.makePortrait=function(canvas,initialHair){
     function curve(x,shape){
       const d=clamp((x+side*6)/58,-1,1),f=max(0,1-d*d),slope=-4.3*d*side;
       const up=1-24*pow(f,.78)+slope,down=5+13*f+slope;
-      const shut=shape===1?6.8+4.7*f+slope:5.5-10.8*f+slope;
+      const shut=shape===1?5.1+7.3*f+slope:6.32-12.7*f+slope;
       return {f,slope,up,down,shut};
     }
     function lidPart(name,m,n,shape,mat,sideFade){
@@ -496,7 +538,7 @@ window.makePortrait=function(canvas,initialHair){
       else mesh.renderOrder=mat===softInk?1:2;
       const fade=geo.getAttribute('edgeBlend');
       if(fade)for(let j=0;j<=n;j++)for(let i=0;i<=m;i++){
-        const w=clamp(min(i,m-i)*.19)*clamp((sideFade==='upper'?j:n-j)*.148);
+        const w=clamp(min(i,m-i)*.19)*clamp((sideFade==='upper'?j*.313:(n-j)*.182));
         fade.setX(j*(m+1)+i,w);
       }
       parts.push(mesh);
@@ -505,7 +547,7 @@ window.makePortrait=function(canvas,initialHair){
       lidPart(upper?'Upper eyelid':'Lower eyelid',54,12,(u,v,shape)=>{
         const x=(u-.5)*128-side*5,{f,slope,up,down,shut}=curve(x,shape);
         const margin=shape?shut+(upper?1.4:-1.4):(upper?up:down);
-        const fixed=upper?-12-31*pow(f,.62)+slope:18+17*pow(f,.6)+slope;
+        const fixed=upper?-14-32*pow(f,.62)+slope:18+17*pow(f,.6)+slope;
         const y=upper?fixed+(margin-fixed)*v:margin+(fixed-margin)*v;
         const z=(upper?7.6:6.2)+2.4*f*sin(PI*v);
         const tx=x*.62+side*6,ty=upper?26+7*sin(v*PI):28+v*5;
@@ -521,12 +563,12 @@ window.makePortrait=function(canvas,initialHair){
     },water);
     lidPart('Lash shadow',54,4,(u,v,shape)=>{
       const x=(u-.5)*109-side*6,{up,shut}=curve(x,shape);
-      const width=(shape?7.03:8.33)*pow(max(0,sin(PI*u)),.66)*(1-.43*(2*u-1)*side);
+      const width=(shape?8.30:8.33)*pow(max(0,sin(PI*u)),.66)*(1-.43*(2*u-1)*side);
       return [...local(x,(shape?shut:up+4)+(v-.52)*width,11.08),0,0];
     },softInk);
     lidPart('Silk lash line',56,4,(u,v,shape)=>{
       const x=(u-.5)*108-side*6,{up,shut}=curve(x,shape);
-      const width=(shape?5.45:7.1)*pow(max(0,sin(PI*u)),.59)*(1-.43*(2*u-1)*side);
+      const width=(shape?5.08:7.1)*pow(max(0,sin(PI*u)),.59)*(1-.43*(2*u-1)*side);
       return [...local(x,(shape?shut:up+4)+(v-.5)*width,11.5),0,0];
     },ink);
     lidPart('Lid crease',36,3,(u,v,shape)=>{
@@ -536,8 +578,8 @@ window.makePortrait=function(canvas,initialHair){
     },rim);
     for(let i=0;i<6;i++){
       lidPart('Outer lashes '+i,13,2,(u,v,shape)=>{
-        const base=-side*(25+i*5),x=base-side*u*(5.7+1.52*i),{up,shut}=curve(base,shape);
-        const y=(shape?shut:up+4)-u*(shape===1?-1.2:2)-u*u*(4.55+i*.83)+(v-.5)*(1-u)*3.54;
+        const base=-side*(20+i*5.53),x=base-side*u*(5.2+1.47*i),{up,shut}=curve(base,shape);
+        const y=(shape?shut:up+4)-u*(shape===1?-.33:1.89)-u*u*([3.92,5.76,4.26,6.96,6.2,8.3][i])+(v-.5)*(1-u)*(2.1+.24*i);
         return [...local(x,y,11.9),0,0];
       },fan);
     }
@@ -667,96 +709,183 @@ window.makePortrait=function(canvas,initialHair){
     const d=(time-center)/length;
     return d<0?ease(1+(d+.014)/.088):1-ease((d-.021)/.147);
   }
+  function beat(time,start,rise,hold,release){
+    return ease((time-start)/rise)*(1-ease((time-start-rise-hold)/release));
+  }
+  // Pick a cue once per interval of portrait time, never once per frame.
+  // Pausing, resuming or changing the refresh rate preserves the performance.
+  const cue=i=>{const v=sin(42.137*i+9.16)*3178.623;return v-Math.floor(v)};
+  function drift(t){
+    const i=Math.floor(t),u=ease(t-i);
+    return 2*(cue(i)*(1-u)+cue(i+1)*u)-1;
+  }
+  function rest(t){
+    // Sometimes watch something pass by the window, sometimes glance down
+    // at the desk. Eyes arrive first and return before the chin lifts.
+    const i=Math.floor(t/8.6),u=t-i*8.6;
+    const at=i===0?3.83:1.13+2.44*cue(i+14);
+    const low=i===1||(i>1&&cue(i+24)>.67);
+    const sign=i===0?-1:i===1?1:cue(i+5)<.48?-1:1;
+    const stay=1.03+cue(i+41)*1.81;
+    const interest=i<2?1:cue(i+17)>.28?.68+.32*cue(i+27):.12;
+    const glance=beat(u,at,.139,stay,.177)*interest;
+    const study=beat(u,at+.49,.178,stay*.38,.38);
+    const tilt=beat(u,at+.125,.67,stay-.46,.88)*interest;
+    const settle=beat(u,at+.41,1.04,stay-.68,1.36)*interest;
+    const returnLook=beat(u,at+stay+.35,.58,.36,1.09);
+    return {
+      headX:sign*tilt*(low?.42:.93),headY:tilt*(low?.72:-.23),
+      eyesX:sign*glance*((low?.49:.96)-.18*study),eyesY:glance*(low?.89:-.26+.17*study),
+      desk:low?tilt:0,weight:sign*settle,tilt:sign*tilt,smile:returnLook*interest,
+      brow:(glance*.31-.16*study)*interest,blink:max(blinkAt(u,at+stay+.13,1.07),i===0?blinkAt(u,1.79,.94):blinkAt(u,at-.12,1.05))};
+  }
+  // A small number of overlapping reactions lets her finish a smile after
+  // the visitor has already moved on. Record which side was touched.
+  function replies(t,s,engage){
+    const r={happy:0,blush:0,wink:0,nod:0,joy:0,bow:0,shy:0,tilt:0,grin:0,
+      ripple:0,air:0,glance:0,peek:0,raise:0,asym:0,blink:0,close:[0,0],tug:[0,0]};
+    function respond(kind,d,side,variant=0){
+      if(d<0||d>3.43)return;
+      const i=side>0?1:0,mod=1-.34*engage;
+      const pulse=(delay,rise,hold,tail)=>beat(d,delay,rise,hold,tail);
+      const start=.083+.064*variant;
+      const attend=pulse(start,.15,.39,.48),soft=pulse(start+.125,.34,.42,1.11);
+      if(kind==='breeze'){
+        r.air+=.03*sin(d*4.9)*pulse(.03,.32,.29,1.42);
+        return;
+      }
+      r.raise=max(r.raise,.42*attend);
+      if(kind==='ribbon'){
+        r.tug[i]+=.048*sin((d-.03)*8.2)*pulse(.03,.16,.1,1.31);
+        r.ripple=max(r.ripple,soft);
+        r.glance+=side*pulse(.086,.16,.51,.26);
+        r.tilt-=side*.037*soft;
+      }else if(kind==='nod'){
+        const bow=pulse(start+.055,.224,.038,.43)-.14*pulse(start+.56,.22,.025,.45);
+        r.bow+=bow*mod;r.nod=max(r.nod,soft);
+        r.blink=max(r.blink,blinkAt(d,start+.19,1.08));
+      }else if(kind==='wink'){
+        r.wink=max(r.wink,soft);
+        r.close[i]=max(r.close[i],pulse(start+.04,.133,.166+.1*variant,.215));
+        r.tilt+=side*.038*soft;r.asym+=side*.64*soft;
+      }else if(kind==='blush'){
+        r.blush=max(r.blush,pulse(start+.25,.56,.47,1.37));
+        r.shy=max(r.shy,pulse(start+.034,.28,.31,.47));
+        r.peek+=side*pulse(start+.6,.128,.42,.29);
+        r.tilt-=side*.063*pulse(start+.06,.34,.38,1.02);
+        r.asym-=side*.32*soft;
+      }else if(kind==='happy'){
+        r.happy=max(r.happy,soft);
+        r.grin=max(r.grin,pulse(start+.04,.19,.25,.28));
+        r.tilt-=.028*soft;
+      }else if(kind==='smile'){
+        r.joy=max(r.joy,soft);
+        r.asym+=side*.44*soft;r.tilt+=side*.022*soft;
+      }
+    }
+    if(s.responses?.length){
+      for(const e of s.responses)respond(e.kind,t-e.at,e.side,e.variant);
+    }else if(s.react)respond(s.react,max(0,s.age??10),s.side||1);
+    return r;
+  }
   const moments=window.makeMoments?.({T,scene,group,root,head,frame,canvas,camera,skull,coatZ,dressArm,renderer,readOutfit:()=>outfit});
+  let lastPose=-1,heldTilt=0,heldYaw=0,heldPitch=0;
   function pose(t,s=state){
-    const act=moments?.plan(t,s)||{}, engage=act.weight||0;
-    const age=max(0,s.age??10),{react}=s;
-    // Eyes settle on a near object before the shoulders follow. During a task
-    // she keeps her place, even if the cursor crosses the rest of the page.
+    const act=moments?.plan(t,s)||{},engage=act.weight||0;
+    const age=max(0,s.age??10),idle=rest(t),r=replies(t,s,engage);
     const turn=clamp(s.turn||0,-.56,.56)*(1-.7*engage);
-    const focus=clamp(act.focus??(act.down||0));
-    const unattended=1-engage;
-    const glance=(start,hold,duration)=>{
-      const u=(t+34)%34-start;
-      return ease(u/duration)*(1-ease((u-hold)/duration));
-    };
-    const nearMouse=clamp(s.interest||0);
-    const free=unattended*(1-nearMouse)*(1-ease((3-age)/1.35));
-    const outside=(glance(4.2,3.3,.63)-.75*glance(23.8,2.28,.78))*free;
-    const desk=glance(9.1,2.8,.67)*free;
-    const x=clamp((s.x||0)*unattended+(act.look||0)-.74*outside+.32*desk,-1,1);
-    const y=clamp((s.y||0)*unattended+(act.down||0)-.16*outside+.57*desk,-1,1);
-    const gazeX=clamp((s.gazeX??s.x??0)*unattended+(act.gazeX??act.look??0)-.98*outside+.51*desk,-1,1);
-    const gazeY=clamp((s.gazeY??s.y??0)*unattended+(act.gazeY??act.down??0)-.29*outside+.88*desk,-1,1);
-    const trailing=clamp(s.trailing??turn,-.56,.56);
-    const pulse=ease(age/.33)*(1-ease((age-.43)/1.08));
-    const hover=s.zone||'';
-    const blush=react==='blush'?pulse:0,ripple=react==='ribbon'?pulse:0;
-    const happy=react==='happy'?pulse:0,nod=react==='nod'?pulse:0,wink=react==='wink'?pulse:0;
-    const joy=react==='smile'?pulse:0;
+    const focus=clamp(act.focus??(act.down||0)),unattended=1-engage;
+    const free=unattended*(1-clamp(s.interest||0))*(1-(s.ack??ease((3-age)/1.35)));
+    const welcome=unattended*clamp(s.interest||0)*beat(s.arrival??10,.14,.338+.201*cue(s.visit||0),.21,1.18);
+    const desk=idle.desk*free,shift=idle.weight*free;
+    const hover=s.zone||'',trailing=clamp(s.trailing??turn,-.56,.56);
+    const {happy,wink,nod,blush,ripple,joy}=r;
+    const x=clamp((s.x||0)*unattended+(act.look||0)+idle.headX*free,-1,1);
+    const y=clamp((s.y||0)*unattended+(act.down||0)+idle.headY*free,-1,1);
+    const gazeX=clamp(((s.gazeX??s.x??0)+.62*r.glance-.35*r.peek)*unattended+
+      (act.gazeX??act.look??0)+idle.eyesX*free,-1,1);
+    const gazeY=clamp(((s.gazeY??s.y??0)+.37*abs(r.peek))*unattended+
+      (act.gazeY??act.down??0)+idle.eyesY*free,-1,1);
     const caught=act.surprise||0,downcast=clamp(.86*focus+.109*(act.narrow||0)+.63*desk);
-    cheeks.value=clamp(.13+.24*wink+.88*blush+.41*happy+.23*joy+.9*(act.blush||0)+.42*caught);
-    const sway=sin(t*.84),breath=.71*sin(t*1.52)+.29*sin(t*1.89);
-    const smile=clamp(.08+.053*sin(t*.83)+.025*sin(t*1.31)+happy*.89+wink*.64+nod*.31+.58*blush+.37*ripple+.61*joy+(act.smile||0));
-    face.morphTargetInfluences[0]=smile;
-    face.morphTargetInfluences[1]=.05+.11*breath+.45*wink+.27*happy+.54*nod+(act.brow||0);
-    face.morphTargetInfluences[2]=caught;
-    face.morphTargetInfluences[4]=downcast;
-    face.morphTargetInfluences[3]=clamp(downcast*clamp(1.14-1.45*smile)+.12*(act.close||0));
+    // Hold the shoulders still between weight changes. The slower part of
+    // each breath is the release; the head doesn't rise on the same beat.
+    const phase=1.465*t+.46*sin(.59*t)+.23*sin(.28*t);
+    const breath=.79*sin(phase)+.128*sin(2*phase)+.11*sin(.872*t);
+    const sway=drift(t*.346+1.28);
+    const smile=clamp(.066+.035*drift(t*.689)+.24*idle.smile*free+
+      .23*welcome+(.84*happy+.72*wink+.48*nod+.63*blush+.43*ripple+.6*joy)*(1-.36*engage)+(act.smile||0));
+    cheeks.value=clamp(.105+.23*wink+.85*blush+.34*happy+.19*joy+.86*(act.blush||0)+.36*caught+.091*smile);
+    const facePose=face.morphTargetInfluences;
+    facePose[0]=smile;
+    facePose[1]=.03+.056*breath+idle.brow*free+.28*welcome+r.raise+.32*wink+.19*happy+(act.brow||0);
+    facePose[2]=caught;facePose[4]=downcast;
+    facePose[3]=clamp(downcast*clamp(1.39-1.94*smile)+.09*(act.close||0)+.14*desk);
+    facePose[5]=clamp(r.asym+(act.asym||0)+.37*free*idle.tilt+.09*drift(t*.73+2.11),-1,1);
+    facePose[6]=clamp((act.purse||0)+.29*downcast*(1-smile)+.31*abs(r.peek));
+    // Little intake of breath, a quiet laugh, then a different release
+    // as the cheeks settle. No repeating talk cycle.
+    const halfLaugh=max(.74*r.grin,.62*wink,.54*blush,.29*r.nod)*(1-.48*engage);
+    const part=clamp(max(.98*caught,halfLaugh,act.part||0));
+    breathLip.value.set(part,clamp(.31+1.27*smile-.78*caught));
+    facePose[7]=part;
     root.scale.setScalar(.002);
-    // Clamp the combined gaze and drag angle in the portrait's supported range.
-    const yaw=clamp(.156*turn+.004*sway+(act.torso||0)-.025*outside,-.094,.094);
-    const headYaw=clamp(yaw+(.042+.065*focus)*x+.043*turn+.005*sin(t*1.24)-.048*outside,-.153,.153);
+    const yaw=clamp(.156*turn+.004*sway+(act.torso||0)+.036*shift,-.094,.094);
+    const headYaw=clamp(yaw+(.055+.052*focus)*x+.043*turn+.007*drift(t*.52)+.027*idle.tilt*free,-.153,.153);
     root.rotation.y=yaw;
-    const lean=clamp(act.lean||0,-.045,.255);
-    waist.rotation.set(lean,0,clamp(act.spine||0,-.065,.065));
-    axis.position.set(2.1*sway+11*turn+(act.shift||0),3.1*breath-.85*happy,0);
+    const lean=clamp((act.lean||0)+.019*desk,-.045,.255);
+    waist.rotation.set(lean,0,clamp((act.spine||0)-.012*shift,-.065,.065));
+    axis.position.set(2.36*sway+8*shift+11*turn+(act.shift||0),3.58*breath-.91*happy,0);
     axis.rotation.z=.0032*sway-.004*x-.007*turn;
     joint.rotation.order='YXZ';
-    const bow=react==='nod'?ease(age/.24)*(1-ease((age-.24)/.46))-.16*ease((age-.55)/.22)*(1-ease((age-.77)/.42)):0;
-    joint.rotation.set(.005*breath+.026*y+.041*bow+(act.neck||0)+.077*desk,headYaw-yaw,.009*sway-.012*x-.021*happy+.024*wink+(act.tilt||0)-.051*blush*(s.side||1)+.027*joy);
-    let blink=0;
-    for(const [when,speed] of [[1.95,1],[5.11,1.05],[9.53,.96],[9.89,.88],[14.3,1.08],[17.05,1.04]]){
-      blink=max(blink,blinkAt(t%20.4,when,speed));
-    }
-    const grin=react==='happy'?ease((age-.095)/.175)*(1-ease((age-.52)/.27)):0;
-    const winkClose=react==='wink'?ease((age-.08)/.124)*(1-ease((age-.4)/.207)):0;
+    joint.rotation.set(.005*sin(phase-.45)+.029*y+.048*clamp(r.bow,-.2,1)+.022*r.shy+(act.neck||0)+.079*desk,
+      headYaw-yaw,.012*sway-.012*x-.013*welcome-.031*idle.tilt*free+clamp(r.tilt,-.074,.074)*(1-.57*engage)+(act.tilt||0));
+    // The bows and pendant coast very slightly when her neck comes to rest.
+    const dt=t-lastPose;
+    const lag=lastPose<0||dt<0||dt>.32?1:1-exp(-dt*7.75);
+    lastPose=t;
+    heldTilt+=(joint.rotation.z-heldTilt)*lag;
+    heldYaw+=(headYaw-heldYaw)*lag;
+    heldPitch+=(joint.rotation.x-heldPitch)*lag;
+    const trail=clamp(heldTilt-joint.rotation.z,-.082,.082);
+    const drag=clamp(heldYaw-headYaw,-.072,.072);
+    const dip=clamp(heldPitch-joint.rotation.x,-.063,.063);
     for(let i=0;i<2;i++){
       const side=i*2-1;
-      const cheerful=max(grin,(s.side??1)===side?winkClose:0,act.squint||0,.73*blush);
+      const blink=clamp(max(r.blink,(act.blink||0),idle.blink*unattended));
+      const cheerful=clamp(max(r.grin*(1-.98*(act.waving||0)),r.close[i],act.squint||0,r.shy),0,1);
       const drop=clamp(.342*focus+.224*desk+.068*(act.narrow||0)+.106*(gazeY-.88*focus)*focus);
-      const normal=(drop+(1-drop)*max(act.close||0,blink))*(1-cheerful),shut=normal+cheerful;
+      const closed=max(act.close||0,blink);
+      const normal=(drop+(1-drop)*closed)*(1-cheerful),shut=normal+cheerful;
       const {cover,parts,water,skin,lashPaint}=lids[i];
-      const lower=(.34*drop+(1-.34*drop)*max(act.close||0,blink))*(1-cheerful);
-      // Keep the painted lashes during a near gaze. The travelling lids
-      // take over continuously only as a blink, smile or wink closes the eye.
-      const fade=ease(max(act.close||0,blink,cheerful)/.32);
+      const lower=(.34*drop+(1-.34*drop)*closed)*(1-cheerful);
+      const fade=ease(max(closed,cheerful)/.32);
       skin.opacity=fade;water.opacity=.63*clamp(drop*3.6)*(1-shut)*fade;
-      for(const paint of lashPaint)paint.opacity=fade;
+      for(let j=0;j<lashPaint.length;j++)lashPaint[j].opacity=fade*[.95,.59,.85,.39][j];
       cover.visible=fade>.001;cover.scale.setScalar(cover.visible?1:.00001);
       for(const m of parts){
         m.morphTargetInfluences[0]=m.name.startsWith('Lower')?lower:normal;
         m.morphTargetInfluences[1]=cheerful;
       }
-      const flick=.0038*sin(1.57*t)+.0023*sin(.8*t);
+      const flick=.0041*drift(2.83*t+7.31)+.0023*drift(1.13*t);
       const {eyeball,offset,iris}=pupils[i];
       iris.morphTargetInfluences[0]=downcast;
       const converge=clamp(focus+.62*desk);
-      eyeball.rotation.set((.065+.074*converge)*gazeY+.003*breath,
-        (.081+.039*converge)*gazeX-.016*side*converge+flick,0,'YXZ');
+      eyeball.rotation.set((.066+.073*converge)*gazeY+.0027*drift(t*2.34),
+        (.094+.026*converge)*gazeX-.016*side*converge+flick,0,'YXZ');
       offset.value.set(sin(eyeball.rotation.y)*83,sin(eyeball.rotation.x)*83);
       const touching=(hover==='ribbon-'+(i?'r':'l')||hover==='hair-'+(i?'r':'l'));
-      const flutter=(react==='ribbon'&&s.side===side?.054*sin(age*8.2)*pulse:0)
-        +(touching?.012*sin(t*4.3):0)+(react==='breeze'?.039*pulse*sin(age*4.3):0);
+      const flutter=clamp(r.tug[i]+r.air,-.062,.062)+(touching?.008*sin(t*4.3)*clamp(s.interest||0):0);
       const air=wind*(.006*sin(2.78*t+i*.42)+.004*sin(4.13*t+i));
-      tails[i].rotation.set(.009*sin(t*1.79+i)-.45*lean,.009*sway+.005*x,.009*sin(1.91*t+.8*i)+.005*x+.009*side*happy-.004*side*breath+air+.021*(trailing-turn)+flutter-.55*joint.rotation.z);
-      strands[i].rotation.z=.0025*sin(1.81*t+i)+.002*x+.3*air+.009*(trailing-turn)+flutter*.32-.65*joint.rotation.z;
-      strands[i].rotation.x=-.35*joint.rotation.x;
+      tails[i].rotation.set(.006*sin(t*1.79+i)-.45*lean+.42*dip,.009*sway+.005*x+.28*drag,
+        .006*sin(1.91*t+.8*i)+.005*x+.009*side*happy-.004*side*breath+air+.021*(trailing-turn)+flutter-.55*joint.rotation.z+.44*trail+.16*drag);
+      strands[i].rotation.z=.0025*sin(1.81*t+i)+.002*x+.3*air+.009*(trailing-turn)+flutter*.32-.65*joint.rotation.z+.19*trail;
+      strands[i].rotation.x=-.35*joint.rotation.x+.16*dip;
     }
-    jewel.scale.setScalar(.18+pow(max(0,cos(1.67*t)),10)*.72+wink*.7+(hover==='pin'?.74:0));
-    pendant.rotation.z=.018*sin(t*1.82)+.022*x-.045*turn+.042*nod*sin(age*7);
-    sparkle.scale.setScalar(.06+.83*pow(max(0,cos(1.67*t-1.62)),12)+nod*.63+(hover==='gem'?.89:0));
-    claspLight.scale.setScalar(.08+.67*pow(max(0,cos(1.67*t-2.36)),13)+happy*.65+(hover==='clasp'?.96:0));
+    const shine=t*1.31+.27*sin(t*.41);
+    jewel.scale.setScalar(.18+pow(max(0,cos(shine)),10)*.72+wink*.7+(hover==='pin'?.74:0));
+    pendant.rotation.z=.009*sin(t*1.82)+.022*x-.045*turn+.035*r.bow+.21*drag+.24*trail;
+    sparkle.scale.setScalar(.06+.83*pow(max(0,cos(shine-1.62)),12)+nod*.63+(hover==='gem'?.89:0));
+    claspLight.scale.setScalar(.08+.67*pow(max(0,cos(shine-2.36)),13)+happy*.65+(hover==='clasp'?.96:0));
     settleLocks();
     atelier?.pose(t,s,wind,yaw,joint.rotation.z);
     moments?.place(t,act);

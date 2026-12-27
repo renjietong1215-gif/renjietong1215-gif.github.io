@@ -113,6 +113,18 @@ window.gameScene=(S,parent,hands)=>{
   }
   ball(cover,'Star',0,0,-18,4,4,1.1,gold);
 
+  // Pauses to wait for petals, short runs and occasional corrections.
+  // The game, her eyes, and the controls share one playing field.
+  const route=[
+    [0,.15],[1.27,.32,.8],[1.82,-.08,.42],[2.22,-.73,.36],[2.56,-.49,.23],
+    [3.32,.45,.57],[3.88,.71,.29],[4.53,.27,.31],[4.84,.36,.21],[5.56,-.52,.61],
+    [5.94,-.73,.25],[6.76,.61,.64],[7.41,-.32,.35],[8.03,-.53,.28],[8.51,-.31,.23],
+    [9.3,.5,.59],[9.76,.18,.26],[10.68,-.59,.72],[11.36,-.31,.29]
+  ];
+  const presses=[
+    [1.58,1.9,2.21,3.96,4.34,4.82,5.03,5.38,5.66,7.12,7.28,7.83,9.61,10.03,10.48],
+    [1.28,2.39,2.74,2.98,3.26,3.63,4.56,6.08,6.35,6.67,8.27,8.68,9.01,9.27,11.1]
+  ];
   function screen(t,caught){
     const g=c.createLinearGradient(0,0,0,104);
     g.addColorStop(0,'#252853');g.addColorStop(.67,'#985f95');g.addColorStop(1,'#ed969d');
@@ -131,7 +143,7 @@ window.gameScene=(S,parent,hands)=>{
       dot(x-3,y-2,6,5,'#df72a4');dot(x-2,y-4,2,5,'#f9bddc');dot(x+1,y-4,2,5,'#ffdae8');
       dot(x-1,y+3,2,2,'#ffadc5');
     }
-    const x=83+48*sin(2*t),y=80+3*sin(t*3.7);
+    const x=83+74*S.track(t,route),y=80+3*sin(t*3.7);
     dot(x-11,y+3,23,11,'#f4ba65');dot(x-14,y+2,29,4,'#fff2bd');dot(x-6,y+7,13,2,'#aa6066');
     star(x,y-6,5);
     for(let i=0;i<3;i++){
@@ -165,14 +177,27 @@ window.gameScene=(S,parent,hands)=>{
     const blush=m.noticed?windowed(e,.45,1.34,3.28,5.21):0;
     const reach=m.noticed?windowed(e,.77,1.44,1.63,2.47):0;
     const play=1-smooth(.03,.24,e),at=min(t,m.caught??putAway);
-    const aim=.35*sin((at-.06)*2)+.074*cos(at*3.7);
+    const aim=.52*S.track(at+.108,route);
     const leanIn=windowed(t,2.4,3.9,5.1,6.42)*play;
-    return {look:(.37+.33*aim*play+.47*reach)*(1-head),gazeX:(.22+aim*play+.68*reach)*(1-peek),
-      down:.98-.9*peek,gazeY:.974-.97*peek-.089*play*cos(at*2.7),focus:.97-.94*peek,
-      smile:.072*play+.047*blush,brow:.89*startled-.13*play-.1*reach,narrow:.61*leanIn,
-      lean:.088+.028*leanIn-.057*head+.033*m.drop,neck:.197-.175*head+.019*leanIn+.034*m.settle,
-      tilt:-.085-.021*reach+.016*leanIn,torso:.056+.023*reach,shift:13+9*reach,spine:-.02-.014*reach,
-      surprise:.62*startled,blush:.63*blush,close:.81*windowed(e,.64,.73,.77,.88)};
+    // After hiding the device she steals a look, waits, then looks away.
+    // Never do this when she puts it away unobserved.
+    const check=m.noticed?windowed(e,2.55,2.748,3.48,3.691):0;
+    const peekUp=m.noticed?windowed(e,2.722,3.19,3.433,4.116):0;
+    const avert=m.noticed?windowed(e,3.58,3.82,4.4,5.33):0;
+    const amused=m.noticed?windowed(e,3.23,4.029,4.63,5.65):0;
+    const listen=windowed(t,4.09,4.47,4.73,5.31)*play;
+    const look=peek+.91*check;
+    const caughtBlink=m.noticed?max(S.blink(e,.735,.88),S.blink(e,3.613,1.07)):0;
+    return {look:(.37+.33*aim*play+.47*reach)*(1-head)-.29*peekUp-.38*avert,
+      gazeX:(.22+aim*play+.68*reach)*(1-look)-.59*avert,
+      down:.98-.9*head-.69*peekUp,gazeY:.974-.97*look-.089*play*cos(at*2.7)-.22*avert,
+      focus:.97-.94*look-.21*avert,
+      smile:.06*play+.047*blush+.401*amused+.21*listen,
+      brow:.89*startled-.13*play-.1*reach+.23*check-.21*avert+.16*listen,narrow:.57*leanIn,
+      lean:.088+.028*leanIn-.057*head+.033*m.drop-.031*peekUp,neck:.197-.175*head+.019*leanIn+.034*m.settle-.148*peekUp,
+      tilt:-.085-.021*reach+.016*leanIn-.045*peekUp+.057*avert,torso:.056+.023*reach-.026*peekUp,shift:13+9*reach,spine:-.02-.014*reach,
+      surprise:.62*startled,blush:.74*blush,blink:max(caughtBlink,play*max(S.blink(t,2.33,.87),S.blink(t,6.006),S.blink(t,9.5,.9))),
+      purse:.31*blush*(1-amused)+.22*leanIn,asym:-.55*amused+.11*reach+.24*listen};
   }
   function place(a,mark){
     const {state:m,t}=a;
@@ -191,8 +216,12 @@ window.gameScene=(S,parent,hands)=>{
     // The tiny playing field only exists on the recessed, inner face.
     display.visible=fold<.8;
     const beat=(i)=>{
-      const dt=(at+i*.13)%(i?1.43:1.07);
-      return (windowed(dt,.08,.142,.194,.3)+windowed(dt,.37,.433,.5,.606)+(!i?.73*windowed(dt,.81,.873,.91,1.02):0))*motion;
+      let amount=0;
+      for(const start of presses[i]){
+        const dt=at-start;
+        if(dt>0&&dt<.232)amount=max(amount,windowed(dt,0,.069,.121,.232));
+      }
+      return amount*motion;
     };
     for(let i=0;i<2;i++)keys[i].position.z=1.55+2.48*beat(i);
     tether.rotation.x=-pitch;tether.rotation.z=-roll+.111*sin(t*3.1)*motion+.28*arc+.1*drop;
