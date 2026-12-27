@@ -117,7 +117,7 @@ window.SakuraWardrobe = (() => {
       if (!read()) {
         await new Promise((resolve,reject) => {
           const ptr = document.createElement('script');
-          const timer = setTimeout(() => finish(false), 12000);
+          const timer = setTimeout(() => finish(false), 34000);
           function finish(ok) {
             clearTimeout(timer);
             ptr.remove();
@@ -146,15 +146,39 @@ window.SakuraWardrobe = (() => {
   const canvas=document.getElementById('model');
   canvas.style.backgroundImage='url("assets/look-'+cover+'.webp")';
   let firstObservation=initialMode==='auto' && !fresh(previous) ? observe() : null;
+  // Start the chosen atlas while the WebGL modules are arriving. The
+  // thumbnail shares its UVs, so it can drive the rig on a slow connection.
+  const background=document.getElementById('scenery');
+  const scene=window.APPEARANCE.scene;
+  if(background&&['window','room','sakura','stars'].includes(scene)){
+    background.style.backgroundImage='url("assets/'+scene+'.webp")';
+  }
+  const thumbs=new Map();
+  function thumbnail(id){
+    if(!thumbs.has(id)){
+      const image=new Image();
+      image.src='assets/look-'+id+'.webp';
+      thumbs.set(id,image.decode().then(()=>image,()=>null));
+    }
+    return thumbs.get(id);
+  }
+  function warm(id){
+    thumbnail(id);
+    fabric(id).catch(()=>{}); // dress() handles the fallback if it is needed.
+  }
+  if(firstObservation)firstObservation.then(item=>warm(item?choose(item.current):cover));
+  else warm(cover);
+
   function create(update) {
     let mode, generation = 0, timer, early, shown, nextCheck = 0;
     const preview = location.hostname === '127.0.0.1' && location.pathname.startsWith('/preview/') && parent !== window;
     function notify(data) {
       if (preview) parent.postMessage({type:'wardrobe',...data},location.origin);
     }
-    function commit(token, id, image, current, state) {
+    function commit(token, id, image, current, state, draft=false) {
       if (generation !== token) return;
-      shown = {mode, id, image, current, state, look:library[id]};
+      const refined = !!shown?.draft && shown.id === id && !draft;
+      shown = {mode, id, image, current, state, look:library[id], draft, refined};
       update(shown);
       const summary = current ? '深圳 ' + Math.round(current.temperature_2m) + '°C · ' +
         condition(current)[0] + ' · ' + stamp(current.time * 1000) : '';
@@ -162,15 +186,32 @@ window.SakuraWardrobe = (() => {
     }
     async function dress(token, id, current, state) {
       if (generation !== token) return;
+      let done=false,previewTimer;
+      if (!shown && !preview) {
+        const draft=thumbnail(id);
+        previewTimer=setTimeout(async()=>{
+          const image=await draft;
+          if(image&&!done&&!shown&&generation===token)commit(token,id,image,current,state,true);
+        },560);
+      }
       try {
-        const image = shown?.id === id ? shown.image : await fabric(id);
+        const image = shown?.id === id && !shown.draft ? shown.image : await fabric(id);
         commit(token, id, image, current, state);
       } catch {
         if (generation !== token) return;
         if (!shown && id !== 'knit') {
           try { commit(token, 'knit', await fabric('knit'), null, 'art-error'); return; } catch {}
         }
-        notify({mode, state:'art-error', id:shown?.id});
+        if(!shown){
+          const fallback=await thumbnail(id);
+          if(fallback&&generation===token){
+            commit(token,id,fallback,current,state,true);
+            return;
+          }
+        }
+        if(!shown||shown.id!==id||!shown.draft)notify({mode, state:'art-error', id:shown?.id});
+      } finally {
+        done=true;clearTimeout(previewTimer);
       }
     }
     function schedule(time) {

@@ -189,7 +189,7 @@
       girl.breeze(selection.current?.wind_speed_10m);
     }
     if(staticMode)drawFallback();else canvas.style.backgroundImage='';
-    hideLook();
+    if(!selection.refined)hideLook();
     labelLook();dirty=true;start();
   });
   function apply(next){

@@ -17,7 +17,7 @@ window.makePortrait=function(canvas,initialHair){
   const makeCanvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
   const atlas=makeCanvas(1254,1254),paint=atlas.getContext('2d');
   const texture=new T.CanvasTexture(atlas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
-  let outfit=null,wind=0;
+  let outfit=null,wind=0,atlasSize=0;
   const gusset={value:new T.Vector4()};
   const dye={value:new T.Color(initialHair)},cheeks={value:0},breathLip={value:new T.Vector2()};
 
@@ -686,9 +686,12 @@ window.makePortrait=function(canvas,initialHair){
   }
 
   function wear(id,image,details){
+    if(outfit===id&&image.naturalWidth<=atlasSize)return;
+    atlasSize=image.naturalWidth;
+    paint.clearRect(0,0,1254,1254);paint.drawImage(image,0,0,1254,1254);texture.needsUpdate=true;
+    // Upgrading the same look must not reset a blink, grip or costume.
     if(outfit===id)return;
     outfit=id;gusset.value.set(0,0,0,0);
-    paint.clearRect(0,0,1254,1254);paint.drawImage(image,0,0,1254,1254);texture.needsUpdate=true;
     clearMeshes(clothes);clearMeshes(jewels);clearMeshes(pendantSolid);
     const cut=cuts[id];
     torso=!cut ? baseTorso : [...baseTorso.slice(0,2),...cut.map(([y,l,r])=>[y,l,r,...sections(baseTorso,y).slice(3)])];
