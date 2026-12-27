@@ -157,7 +157,7 @@
           </article>`).join('')}
         </div>
       </section>
-      <section id="publications" class="wrap" tabindex="-1">
+      <section id="publications" class="wrap">
         ${heading('学术成果', 'Papers &amp; Projects')}
         <div class="pub-controls">
           <div role="group" aria-label="${t('按研究方向筛选', 'Filter by research interest')}">
@@ -205,7 +205,7 @@
       event.preventDefault();
       if (location.href !== a.href) history.pushState(null, '', a.href);
       const section = document.getElementById('publications');
-      section.focus({ preventScroll: true });
+      section.querySelector('[data-filter][aria-pressed="true"]').focus({ preventScroll: true });
       section.scrollIntoView({ block: 'start' });
     });
 
