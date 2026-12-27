@@ -64,18 +64,26 @@ window.plushScene=(S,parent,hands)=>{
   }
   const fluff=panel(face,'Forehead, muzzle and ears',cheeks,71,60,(x,y)=>[plushSurface(x,y),x,y]);
   const vertex=fluff.geometry.attributes.position,rest=vertex.array.slice();
-  function pressFur(x,y,f){
-    vertex.array.set(rest);
-    if(f>.003){
+  // Every pad has its own contact patch in the kitten's moving head frame.
+  // Use the deepest compression at a vertex. Summing overlapping fingers
+  // would pinch the pile into a ridge when the two tips meet.
+  function pressFur(tips,weight){
+    for(const [j,tip] of tips.entries()){
+      const [x,y,z]=local(S.table,...tip,face);
+      if(x<220||x>1000||y<0||y>520)continue;
+      const compression=plushSurface(x,y)-z;
+      const jaw=smooth(357,436,y);
+      const depth=weight*clamp(compression+(j?5.9:2.7)+11*jaw,0,38);
+      if(depth<.02)continue;
       for(let i=0;i<vertex.count;i++){
-        const u=vertex.getX(i)-x,v=-vertex.getY(i)-y;
-        if(abs(u)>113||abs(v)>110)continue;
-        const patch=lens(u,v,48,40);
-        vertex.setZ(i,rest[3*i+2]-f*patch*14);
-        vertex.setY(i,rest[3*i+1]-f*patch*4.3);
+        const idx=i*3,u=rest[idx]-x,v=-rest[idx+1]-y;
+        if(abs(u)>117||abs(v)>100)continue;
+        const d=depth*lens(u,v,j?41:45,j?35:39+16*jaw);
+        if(d<=rest[idx+2]-vertex.array[idx+2])continue;
+        vertex.setZ(i,rest[idx+2]-d);
+        vertex.setY(i,rest[idx+1]-d*.22);
       }
     }
-    vertex.needsUpdate=true;
   }
   panel(body,'Soft middle',[[414,474,731,-8,61],[511,407,803,-22,123],[689,343,853,-44,149],
     [900,341,861,-34,132],[1015,371,824,-37,58],[1070,510,706,-41,-22]],36,35,(x,y,s,z)=>{
@@ -120,6 +128,7 @@ window.plushScene=(S,parent,hands)=>{
     const nestle=windowed(t,6.7,8.19,9.07,10.3);
     const wave=windowed(t-(m.wave??-50),0,.32,1.16,1.77);
     m.waveAmt=wave;
+    m.clearance=follow(a,'pawRoom',wave,16);
     const left=target?+(target==='ear-l'):t<9?natural:0;
     const right=target?+(target==='ear-r'):t>=9?natural:0;
     m.upL=follow(a,'earLeft',left,9.2);
@@ -129,8 +138,9 @@ window.plushScene=(S,parent,hands)=>{
     const strokes=max(windowed(t,1.76,2.02,3.51,3.81),windowed(t,5.04,5.31,6.51,6.91),
       windowed(t,8.33,8.65,9.44,9.81),windowed(t,11.11,11.43,12.51,12.91));
     const busy=follow(a,'prompt',mouse||pinned?1:0,7);
-    const rhythm=.49+max(strokes,busy)*.464*sin(11.08*t+.62*sin(t*2.35));
-    m.stroke=rhythm;
+    const phase=11.08*t+.62*sin(t*2.35),range=max(strokes,busy)*.464;
+    m.stroke=.49+range*sin(phase);
+    m.follower=.49+range*sin(phase-.81);
     m.squeeze=clamp(windowed(t,1.17,1.6,6.8,7.45)+windowed(t,7.47,8.05,13.7,14.45)+wave*.38);
     m.nestle=nestle;
     return {look:.33-.37*m.upL+.28*m.upR-.18*wave,down:.91-.32*wave,
@@ -156,9 +166,9 @@ window.plushScene=(S,parent,hands)=>{
       const sign=i===0?-1:1;
       const chosen=m.paw==null?i===0:m.paw===i;
       arm.rotation.z=sign*(.018+.021*sin(2.9*t+i)+.018*stroke*squeeze+(chosen?wave*(.65+.19*sin(13.5*t)):0));
-      arm.rotation.x=chosen?-.37*wave:0;
+      arm.rotation.x=chosen?.113*wave:0;
     }
-    pressFur(0,0,0);
+    vertex.array.set(rest);
     // A hand-over-hand transfer. The supporting wrist comes forward only
     // after the other hand has moved from the cheek back down to the tummy.
     for(let i=0;i<2;i++){
@@ -169,19 +179,25 @@ window.plushScene=(S,parent,hands)=>{
       const touchStrength=stroke*pet*squeeze;
       region[0]+=side*21*(stroke-.5)*squeeze;
       region[1]+=35*(stroke-.5)*squeeze;
-      region[2]=plushSurface(region[0],region[1])-10*touchStrength+42*arc;
-      if(pet>.49)pressFur(region[0],region[1],touchStrength);
+      region[2]=plushSurface(region[0],region[1])-11*touchStrength+40*arc;
       const goal=local(face,...region);
-      const cup=local(body,608+side*92,790,192);
-      const off=(stroke-.5)*squeeze;
+      const cup=local(body,608+side*92,707,155);
+      const off=(stroke-.5)*squeeze,trail=(m.follower-.5)*squeeze*pet;
       const k=goal.map((v,j)=>mix(cup[j],v,pet));
       k[0]+=side*(6*off*pet+14*sin(PI*pet));
-      k[2]+=8-3.8*off*pet+37*sin(PI*pet);
+      // Ease the supporting hand forwards as a paw comes up.
+      k[2]+=4.85-3.9*off*pet+32*sin(PI*pet)+14*m.clearance*(1-pet);
       const h=i?hands.right:hands.left;
-      h.place({pose:'hold',to:'scratch',curl:pet,at:k,touch:true,
-        scale:.907,rot:[.014+.129*(1-pet),side*(.365-.045*pet),-side*(.298+.144*lift+.032*off)*pet-side*.22*(1-pet)],
-        bend:.178*off*pet+.021});
+      const tips=h.place({pose:'hold',to:'scratch',curl:pet,at:k,touch:true,
+        scale:.907,
+        rot:[mix(-.163,-.226-.068*i*lift+.071*(1-lift),pet),
+          side*mix(.099,.227,pet),-side*mix(.208,.3+.145*lift+.022*off,pet)],
+        // The index finger leads. A softer curl travels from the middle
+        // finger towards the relaxed ulnar pair a fraction of a beat later.
+        bend:-.072*off*pet+.014,stroke:[.301*off*pet,.222*trail,.069*trail,.035*trail]});
+      if(pet>.55)pressFur(tips,smooth(.55,.98,pet));
     }
+    vertex.needsUpdate=true;
     mark('ear-l',face,...ears[0],70,69);mark('ear-r',face,...ears[1],70,69);
     mark('chin',face,...chin,118,62);
     for(let i=0;i<2;i++){

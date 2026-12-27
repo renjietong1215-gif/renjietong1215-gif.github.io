@@ -42,7 +42,7 @@ window.makeHands=S=>{
         vec3 n=normalize(N);
         float light=dot(n,normalize(vec3(-.67,.67,.55)));
         float rim=pow(max(0.,dot(n,normalize(vec3(-.73,.67,-.02)))),2.);
-        float contour=(1.-smoothstep(.05,.28,n.z));
+        float contour=(1.-smoothstep(.065,.307,n.z));
         vec3 shade=mix(vec3(.497,.189,.162),vec3(.975,.49,.396),smoothstep(-.85,.09,light));
         shade=mix(shade,vec3(1.,.725,.579),smoothstep(.06,.825,light));
         shade*=tint;
@@ -57,9 +57,9 @@ window.makeHands=S=>{
           float blush=fall((arch-3.)/26.)*fall(p.y/68.)*(1.-smoothstep(-26.,-8.,p.x));
           float tendon=sin(.27*line+.007*p.x);
           float band=fall((arch+27.)/47.)*fall(line/43.)*smoothstep(0.,.25,t);
-          float lightWash=.033*band*tendon;
+          float lightWash=.042*band*tendon;
           float knuckles=fall((arch-7.)/9.)*pow(.5+.5*cos((p.y+11.)*.229),3.);
-          lightWash+=knuckles*.094;
+          lightWash+=knuckles*.117;
           lightWash+=.067*fleck(p,vec2(-86.,15.),vec2(20.,15.));
           shade+=front*(lightWash*vec3(1.,.82,.65)-blush*vec3(.012,.074,.053));
           shade+=front*.05*fall((p.x+110.)/24.)*fall((p.y-56.)/22.);
@@ -67,16 +67,25 @@ window.makeHands=S=>{
           float v=p.y-.1*(p.x+63.);
           float creases=fall((p.x+53.+.14*v)/2.2)*fall((v-42.)/10.);
           creases+=fall((p.x+43.+.12*v)/1.65)*fall((v-14.)/8.);
-          shade*=1.-front*creases*vec3(.09,.21,.22);
+          shade*=1.-front*creases*vec3(.033,.086,.075);
         }else if(anatomy.z>1.5){
+          vec3 atWeb=shade;
           float c=cos(6.283185*mapUV.x);
           float fold=fall((t-.417+.025*c)/.013)+.65*fall((t-.608+.02*c)/.013);
           float joint=fall((t-.38)/.066)+.7*fall((t-.635)/.052);
-          shade*=1.-vec3(.025,.095,.092)*joint;
+          shade*=1.-vec3(.045,.152,.138)*joint;
+          float border=pow(1.-clamp(n.z,0.,1.),3.);
+          shade*=1.-border*vec3(.175,.346,.34);
+          shade+=.095*vec3(1.,.81,.67)*fall((t-.42)/.037)*fall((c+.17)/.4);
+          float web=(1.-smoothstep(.21,.34,t))*smoothstep(.26,.86,abs(c));
+          shade*=1.-web*vec3(.058,.18,.16);
+          float bone=fall((t-.50)/.33)*fall((c+.28)/.43);
+          shade+=bone*vec3(.055,.043,.032)*front;
           shade*=1.-fold*vec3(.109,.195,.176)*smoothstep(.11,.76,abs(c));
           shade+=front*.062*vec3(1.,.9,.84)*fall((c+.31)/.26)*fall((t-.31)/.053);
           shade+=front*.057*vec3(1.,.75,.67)*fall((c+.48)/.28)*fall((t-.54)/.1);
           shade=mix(shade,shade*vec3(.92,.68,.73),.52*smoothstep(.6,.96,t));
+          shade=mix(atWeb,shade,smoothstep(1.5,2.,anatomy.z)*smoothstep(.22,.297,t));
         }else{
           float d=cos(6.283185*mapUV.x);
           float longLight=.10*fall((d+.28+.14*t)/.29)*fall((t-.48)/.42);
@@ -87,7 +96,7 @@ window.makeHands=S=>{
           shade=mix(shade,shade*vec3(.99,.824,.771),.56*smoothstep(.64,.93,t));
         }
         shade=mix(shade,vec3(.375,.082,.075),contour*.76);
-        shade=mix(shade,vec3(1.,.973,.815),.74*rim);
+        shade=mix(shade,vec3(1.,.973,.815),.696*rim);
         if(anatomy.z<-.5){
           vec3 warmth=mix(vec3(.588,.216,.195),vec3(.899,.475,.388),smoothstep(-.42,.79,light));
           shade=mix(warmth,shade,.19+.43*smoothstep(.39,.89,t));
@@ -101,11 +110,17 @@ window.makeHands=S=>{
   }
   const nail=mat(0xffd4cc,.52,.01);
   nail.onBeforeCompile=s=>{
-    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+    s.vertexShader='varying vec2 bed;\n'+s.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n bed=position.xy;');
+    s.fragmentShader='varying vec2 bed;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 n=normalize(normal);
       float light=smoothstep(-.12,.79,n.z);
       outgoingLight=mix(outgoingLight,outgoingLight+vec3(.29,.117,.114),light*.57);
-      outgoingLight+=vec3(.093,.087,.074)*pow(max(0.,dot(n,normalize(vec3(-.36,.39,.89)))),9.);
+      float edge=smoothstep(.62,.76,bed.x+.18*bed.y*bed.y);
+      float moon=1.-smoothstep(-.61,-.46,bed.x+.68*bed.y*bed.y);
+      outgoingLight*=vec3(1.,.94,.942);
+      outgoingLight=mix(outgoingLight,vec3(1.,.866,.78),edge*.58+moon*.41);
+      outgoingLight+=vec3(.097,.085,.074)*pow(max(0.,dot(n,normalize(vec3(-.36,.39,.89)))),12.);
       #include <opaque_fragment>
     `);
   };
@@ -150,8 +165,8 @@ window.makeHands=S=>{
     cup:    [[-0.1828,0.2156,1.1173,0.7642,0.14],[-0.0704,0.2578,1.1935,0.7526,0.09],[0.0048,0.2964,1.0575,0.6383,-0.05],[-0.0727,0.3015,0.9008,0.6117,-0.21]],
     kettle: [[-0.062,0.0496,1.0925,0.8128,0.115],[-0.0853,0.2643,1.3316,0.8931,0.04],[-0.0943,0.2935,1.3507,0.9007,-0.062],[-0.1823,0.1622,1.2454,0.8636,-0.168]],
     carafe: [[-0.0855,0.2635,1.0387,0.7821,0.13],[-0.0708,0.2609,1.1377,0.8113,0.07],[-0.0544,0.2361,1.1045,0.7025,-0.08],[-0.1115,0.2147,0.8609,0.6883,-0.18]],
-    hold:   [[-0.0344,0.1963,0.4714,0.2971,0.15],[-0.0172,0.2152,0.5409,0.3055,0.06],[0.0066,0.1743,0.682,0.4016,-0.063],[-0.0849,0.0674,0.6126,0.4042,-0.166]],
-    scratch:[[-0.0962,0.1916,0.6031,0.3543,0.22],[-0.0509,0.3538,0.8912,0.5047,0.11],[-0.0573,0.4205,1.0233,0.6711,-0.047],[-0.1245,0.3809,0.9042,0.6538,-0.153]]
+    hold:   [[-.041,.169,.43,.278,.15],[-.042,.226,.512,.278,.063],[-.058,.16,.573,.31,-.038],[-.116,.081,.533,.358,-.113]],
+    scratch:[[-.239,.184,.521,.201,.213],[-.29,.162,.528,.243,.116],[-.34,.15,.569,.299,.023],[-.445,.174,.628,.357,-.035]]
   };
   // A relaxed radial deviation instead of the same sharp crook for every prop.
   // Last three values give the long axis of the wrist at its seam.
@@ -167,8 +182,8 @@ window.makeHands=S=>{
     cup:    [-129,78,-39,  .48,-.86,.33],
     kettle: [-119,87,-49,  .35,-.88,.37],
     carafe: [-139,59,-46,  .64,-.75,.34],
-    hold:   [-143,45,-43,  .75,-.58,.45],
-    scratch:[-145,46,-37,  .72,-.61,.39]
+    hold:   [-143,42,-9,   .76,-.53,.225],
+    scratch:[-145,45,-44,  .76,-.514,.505]
   };
   function describe(shape){
     const f=frames[shape];
@@ -344,6 +359,7 @@ window.makeHands=S=>{
     for(let j=0;j<4;j++){
       const [splay,flex,pip,dip,roll]=grips[shape][j];
       const [x,y,z]=sockets[j],k=lengths[j],w=widths[j];
+      const fan=shape==='scratch'?[.137,.129,.061,.017]:[.066,.008,-.045,-.124];
       // Segment endpoints are separate; closing the hand rotates the bones
       // around their knuckles and never shortens the finger itself.
       function at(a,b,c){
@@ -351,7 +367,7 @@ window.makeHands=S=>{
         let u=x,v=y,d=z;
         for(const [i,f] of [a,b,c].entries()){
           const span=k*f,angle=direction[i],out=span*cos(angle);
-          const drift=splay+(j===0?.066:j===1?.008:j===2?-.045:-.124)*i;
+          const drift=splay+fan[j]*i;
           u+=out*cos(drift);
           v+=out*sin(drift)-span*sin(angle)*roll*.37;
           d-=span*sin(angle);
@@ -371,7 +387,15 @@ window.makeHands=S=>{
         [...at(.46,.306,.205),7.02,6.79,.37],
         [...at(.46,.306,.234),.29,.22,.45]
       ];
-      specs.push(digit(fingers[j],route,w,w,roll));
+      // The pads narrow gently past the first joint of an open hand.
+      const open=shape==='scratch'||shape==='hold';
+      if(open){
+        for(let i=2;i<route.length;i++){
+          const r=mix(1,.838,smooth(1,6,i));
+          route[i][3]*=r;route[i][4]*=sqrt(r);
+        }
+      }
+      specs.push(digit(fingers[j],route,w,open?w*.908:w,roll));
     }
     // Opposition. The thumb wraps round the fore-edge or rests on a handle.
     // Its heel is embedded in the thenar pad. All shapes have the same root,
@@ -389,7 +413,7 @@ window.makeHands=S=>{
       kettle:[[-95,4,-51],[-78,-17,-66],[-62,-38,-71],[-39,-52,-72],[-20,-61,-64],[-12,-66,-57]],
       carafe:[[-91,-4,-48],[-74,-25,-63],[-59,-45,-68],[-37,-57,-68],[-11,-68,-61],[7,-74,-54]],
       hold:[[-93,-4,-48],[-84,-29,-61],[-66,-44,-74],[-47,-55,-89],[-29,-61,-106],[-24,-65,-116]],
-      scratch:[[-90,-7,-50],[-74,-29,-63],[-56,-42,-69],[-33,-53,-72],[-10,-55,-71],[0,-55,-69]]
+      scratch:[[-95,5,-41],[-75,-8,-61],[-57,-18,-76],[-39,-23,-86],[-22,-23,-95],[-11,-24,-97]]
     };
     const [a,b,c,d,e,f]=routes[shape];
     const thumb=[
@@ -459,7 +483,7 @@ window.makeHands=S=>{
 
     // Parallel-transport the forearm axes, starting with the wrist ring
     // shared with the blended hand even during fast changes of grip.
-    function alignArm(fit,scale,long,style){
+    function alignArm(fit,scale,long,style,curl){
       cross.copy(table.matrixWorld).invert().multiply(mirror.matrixWorld);
       const B=carpal.position,E=hinge.position,A=shoulder.position;
       B.copy(fit.wrist).applyMatrix4(cross);
@@ -482,7 +506,10 @@ window.makeHands=S=>{
       const rig=({nocturne:[465,904],rose:[450,917],jade:[399,921],
         iris:[398,960],garnet:[385,966],knit:[388,963]})[readOutfit()]||[419,937];
       const lift=1-smooth(616,851,-B.y);
-      const opening=style==='kettle'?82:style==='cup'?58+92*lift:style==='cradle'?79:style==='pad'?43:18;
+      // Carry the toy with open elbows. Bring the active elbow closer to
+      // the torso as the fingers rise, without changing either bone length.
+      const opening=style==='kettle'?82:style==='cup'?58+92*lift:style==='cradle'?79:style==='pad'?43:
+        style==='hold'?mix(184,43,curl):18;
       const travel=clamp((B.x-A.x)*.17,-48,48);
       const aim=P(...local(S.frame,rig[+right]+travel+side*opening,1212,251));
       const horizontal=P(1,0,0);
@@ -645,8 +672,23 @@ window.makeHands=S=>{
 
     // Blend the actual finger meshes and nail frames through a hand-off.
     const styles={};let which=null,style=null;
-    const localPoint=P(),bentPoint=P();
-    function transition(pose,to,f){
+    const localPoint=P(),bentPoint=P(),around=P();
+    // Hinge axes run across the knuckles. Adjacent rings follow each
+    // hinge gradually to keep a round knuckle through the stroke.
+    const knuckle=(a,b)=>{
+      const center=P(),q=new T.Quaternion(),axis=P();
+      return {q,center,
+        position(f,angle){
+          center.lerpVectors(a.o,b.o,f);
+          axis.lerpVectors(a.v,b.v,f).normalize().negate();
+          q.setFromAxisAngle(axis,angle);
+        },
+        flex(point,weight=1){
+          if(weight>0)point.lerp(around.copy(point).sub(center).applyQuaternion(q).add(center),weight);
+        }
+      };
+    };
+    function transition(pose,to,f,stroke){
       if(!to)return;
       const base=styles[pose];
       if(!base.mix){
@@ -657,13 +699,18 @@ window.makeHands=S=>{
         base.geometry=palmMesh.geometry=palmMesh.geometry.clone();
         const nails=base.specs.map((spec,i)=>{
           const n=spec.pivot.children[0];
+          const jointAt=k=>knuckle(owned[pose].specs[i].rows[k],dest.specs[i].rows[k]);
           return {n,end:dest.specs[i].pivot.children[0],old:n.position.clone(),q:n.quaternion.clone(),
-            start:spec.tip.slice(),finish:dest.specs[i].tip.slice()};
+            start:spec.tip.slice(),finish:dest.specs[i].tip.slice(),
+            pip:jointAt(12),dip:jointAt(18)};
         });
         base.mix={nails,dest:dest.g.attributes.position.array};
       }
       const angle=base.specs[0].pivot.rotation.y,opposition=base.specs[4].pivot.rotation.y;
-      if(base.mix.previous===f&&base.mix.angle===angle&&base.mix.opposition===opposition)return;
+      const last=base.mix.stroke;
+      if(base.mix.previous===f&&base.mix.angle===angle&&base.mix.opposition===opposition&&
+        (stroke===last||stroke?.every((v,j)=>v===last?.[j])))return;
+      base.mix.stroke=stroke;
       base.mix.previous=f;base.mix.angle=angle;base.mix.opposition=opposition;
       const pos=base.geometry.attributes.position;
       const {nails,dest}=base.mix;
@@ -672,13 +719,30 @@ window.makeHands=S=>{
         p.n.position.lerpVectors(p.old,p.end.position,f);
         p.n.quaternion.slerpQuaternions(p.q,p.end.quaternion,f);
         base.specs[j].tip=p.start.map((v,k)=>mix(v,p.finish[k],f));
-        if((j===2||j===3)||!base.specs[j].pivot.rotation.y)continue;
+        const flex=stroke?.[j]||0;
         const pivot=base.specs[j].pivot,[start,end]=base.ranges[j];
+        if(!flex&&!pivot.rotation.y)continue;
+        if(flex){
+          p.pip.position(f,flex);
+          p.dip.position(f,flex*.57);
+          const tip=P(...base.specs[j].tip);
+          for(const joint of [p.dip,p.pip]){
+            joint.flex(tip);joint.flex(p.n.position);
+            p.n.quaternion.premultiply(joint.q);
+          }
+          base.specs[j].tip=coord(tip);
+        }
         for(let i=start;i<end;i++){
-          const weight=j===4?smooth(1,16,1+Math.floor((i-start)/48)):smooth(0,6,1+Math.floor((i-start)/16));
-          localPoint.fromBufferAttribute(pos,i);
-          bentPoint.copy(localPoint).sub(pivot.position).applyQuaternion(pivot.quaternion).add(pivot.position);
-          localPoint.lerp(bentPoint,weight);
+          const row=1+Math.floor((i-start)/(j===4?48:16));
+          const weight=j===4?smooth(1,16,row):smooth(0,6,row);
+          localPoint.fromBufferAttribute(pos,i).sub(pivot.position);
+          if(flex){
+            // The first six rings are shared with the palm.
+            p.dip.flex(localPoint,smooth(10,14,row));
+            p.pip.flex(localPoint,smooth(4,8,row));
+          }
+          bentPoint.copy(localPoint).applyQuaternion(pivot.quaternion);
+          localPoint.lerp(bentPoint,weight).add(pivot.position);
           pos.setXYZ(i,localPoint.x,localPoint.y,localPoint.z);
         }
       }
@@ -698,7 +762,7 @@ window.makeHands=S=>{
       styles[pose].hand.visible=true;
       which=pose;
     }
-    function place({pose='hold',at,rot=[0,0,0],scale=.94,bend=0,touch=false,to=null,curl=0,basis=null,press=0,pinch=null,plane=null}){
+    function place({pose='hold',at,rot=[0,0,0],scale=.94,bend=0,stroke=null,touch=false,to=null,curl=0,basis=null,press=0,pinch=null,plane=null}){
       mount.visible=true;select(pose);
       const current=readOutfit()||'knit';
       const [base,accent,type]=wardrobe[current]||wardrobe.knit,long=type!=='lace';
@@ -714,7 +778,7 @@ window.makeHands=S=>{
         entry.pivot.rotation.set(j<2?bend*.14:0,j<2?bend*(j?.93:1.23):0,j<2?-(j===0?.41:.51)*bend:0,'ZYX');
       }
       if(pose==='pad')specs[4].pivot.rotation.y=-press*.045;
-      transition(pose,to,curl);
+      transition(pose,to,curl,stroke);
       palm.scale.setScalar(scale);
       rotate(palm,...rot);
       if(basis){
@@ -754,7 +818,8 @@ window.makeHands=S=>{
         const target=describe(to);
         for(const k of ['tangent','up','wrist'])fit[k].lerp(target[k],curl);
       }
-      alignArm(fit,scale,long,pose);
+      alignArm(fit,scale,long,pose,curl);
+      return tips;
     }
     return {place,hide:()=>{mount.visible=false;S.dressArm(side,P(),0)},where:()=>local(palm),guide:()=>styles[which]?.specs.slice(0,4).map(o=>local(o.pivot,...o.tip)),mount};
   }
