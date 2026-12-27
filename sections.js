@@ -46,18 +46,70 @@
     return `@${journal ? 'article' : 'misc'}{${key},\n${lines.join(',\n')}\n}\n`;
   }
 
-  let filter = '';
+  function linkedTopic() {
+    const id = new URLSearchParams(location.search).get('topic');
+    const project = topics.find(topic => topic.project?.id === location.hash.slice(1));
+    return project?.id || topics.find(topic => topic.id === id)?.id || '';
+  }
+
+  const canShare = /^https?:$/.test(location.protocol);
+  function workURL(topic) {
+    if (!canShare) return '#publications';
+    const url = new URL(location.href);
+    if (topic) url.searchParams.set('topic', topic);
+    else url.searchParams.delete('topic');
+    url.hash = 'publications';
+    return url.href;
+  }
+
+  let filter = linkedTopic();
+  function show(topic) {
+    filter = topic;
+    const root = document.getElementById('sections');
+    root.querySelectorAll('[data-filter]').forEach(b => b.setAttribute('aria-pressed', b.dataset.filter === topic));
+    root.querySelectorAll('.paper-list [data-topic]').forEach(row => row.hidden = !!topic && topic !== row.dataset.topic);
+  }
+  if (canShare) window.addEventListener('popstate', () => show(linkedTopic()));
+
+  function selectTopic(topic) {
+    show(topic);
+    if (canShare) history.replaceState(history.state, '', workURL(topic));
+  }
+
   window.renderSections = function renderSections(lang) {
     const root = document.getElementById('sections');
     const zh = lang.startsWith('zh');
     const t = (cn, en) => zh ? cn : en;
     const local = value => escape(zh ? value.zh : value.en);
     const heading = (cn, en) => `<h2>${t(cn, en)}${zh ? `<span lang="en">${en}</span>` : ''}</h2>`;
-    const filterButton = (id, label) => `<button type="button" data-filter="${id}" aria-pressed="${filter === id}">${label}</button>`;
+    const filterButton = (id, label) => `<button type="button" data-filter="${id}">${label}</button>`;
     const equalLabel = t('共同贡献', 'Equal contribution');
-    const magbench = document.getElementById('profile-magbench');
-    const projectLink = magbench ? `<a href="${escape(magbench.href)}"
-      aria-label="MagBench · ${t('磁化动力学基准测试', 'Magnetization dynamics benchmark')}">MagBench${icon('open')}</a>` : '';
+    const projectURL = project => document.getElementById('profile-' + project.id).href;
+
+    function projectLink(project) {
+      return `<a href="${escape(projectURL(project))}" aria-label="${escape(project.name)} · ${local(project.label)}">
+        ${escape(project.name)}${icon('open')}</a>`;
+    }
+
+    function projectEntry({ id, project }) {
+      const url = projectURL(project);
+      const key = escape(project.id);
+      return `<article class="research-project" id="${key}" data-topic="${escape(id)}" aria-labelledby="${key}-title">
+        <div>
+          <div class="project-head">
+            <h3 id="${key}-title" lang="en">
+              <a href="${escape(url)}"><svg aria-hidden="true"><use href="#${key}-mark"/></svg>${escape(project.name)}</a>
+            </h3>
+            <span>${local(project.label)}</span>
+          </div>
+          <p>${local(project.intro)}</p>
+          <div class="project-links">
+            ${project.links.map(item => `<a href="${escape(url + item.hash)}">${local(item)}${icon('open')}</a>`).join('')}
+          </div>
+        </div>
+        <img src="${escape(project.image)}" width="400" height="190" alt="">
+      </article>`;
+    }
 
     function entry(paper, index) {
       const { journal, volume, pages, authors, equal, year, title, doi, arxiv, accepted, code, key } = paper;
@@ -91,22 +143,22 @@
       <section id="research" class="wrap">
         ${heading('研究方向', 'Research interests')}
         <div class="fields">
-          ${topics.map(topic => `<article>
+          ${topics.map(topic => `<article data-field="${escape(topic.id)}">
             <img src="${escape(topic.image)}" width="460" height="202" alt="">
             <h3>${local(topic.title)}</h3>
             <p>${local(topic.intro)}</p>
             <div class="field-links">
-              <a href="#publications" data-related="${topic.id}"
-                aria-label="${local(topic.title)} · ${t('相关论文', 'Related work')}">
-                ${t('相关论文', 'Related work')}${icon('arrow')}
+              <a href="${escape(workURL(topic.id))}" data-related="${topic.id}"
+                aria-label="${local(topic.title)} · ${t(topic.project ? '相关成果' : '相关论文', 'Related work')}">
+                ${t(topic.project ? '相关成果' : '相关论文', 'Related work')}${icon('arrow')}
               </a>
-              ${topic.id === 'ai' ? projectLink : ''}
+              ${topic.project ? projectLink(topic.project) : ''}
             </div>
           </article>`).join('')}
         </div>
       </section>
-      <section id="publications" class="wrap">
-        ${heading('学术论文', 'Publications')}
+      <section id="publications" class="wrap" tabindex="-1">
+        ${heading('学术成果', 'Papers &amp; Projects')}
         <div class="pub-controls">
           <div role="group" aria-label="${t('按研究方向筛选', 'Filter by research interest')}">
             ${filterButton('', t('全部', 'All'))}
@@ -114,7 +166,10 @@
           </div>
           <span><sup>*</sup> ${equalLabel}</span>
         </div>
-        <div class="paper-list" aria-live="polite">${papers.map(entry).join('')}</div>
+        <div class="paper-list" aria-live="polite">
+          ${topics.filter(topic => topic.project).map(projectEntry).join('')}
+          ${papers.map(entry).join('')}
+        </div>
       </section>
       <section id="about" class="wrap">
         ${heading('关于我', 'About me')}
@@ -141,15 +196,17 @@
         </div>
       </dialog>`;
 
-    function show(topic) {
-      filter = topic;
-      root.querySelectorAll('[data-filter]').forEach(b => b.setAttribute('aria-pressed', b.dataset.filter === topic));
-      root.querySelectorAll('.publication').forEach(row => row.hidden = !!topic && topic !== row.dataset.topic);
-    }
     show(filter);
-    root.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => show(b.dataset.filter));
+    root.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => selectTopic(b.dataset.filter));
     root.querySelectorAll('[data-related]').forEach(a => a.onclick = event => {
-      if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) show(a.dataset.related);
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      show(a.dataset.related);
+      if (!canShare) return;
+      event.preventDefault();
+      if (location.href !== a.href) history.pushState(null, '', a.href);
+      const section = document.getElementById('publications');
+      section.focus({ preventScroll: true });
+      section.scrollIntoView({ block: 'start' });
     });
 
     const dialog = root.querySelector('dialog');
@@ -159,7 +216,7 @@
     const download = dialog.querySelector('a');
     window.focusPaper = index => {
       if (!Number.isInteger(index) || !papers[index]) return;
-      if (filter && filter !== papers[index].topic) show('');
+      if (filter && filter !== papers[index].topic) selectTopic('');
       const selected = root.querySelector(`[data-paper="${index}"]`);
       selected.focus({ preventScroll: true });
       const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;

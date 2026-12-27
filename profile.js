@@ -1,5 +1,6 @@
 // 个人资料与成果。改动文字后刷新网页即可预览。
-// 研究方向的 id 对应论文的 topic。equal 控制主页在前几位作者姓名后显示共同贡献星号。
+// 研究方向的 id 对应论文的 topic。同一方向的项目写在 project 中，与论文一起筛选。
+// equal 控制主页在前几位作者姓名后显示共同贡献星号。
 window.profile = {
   name: 'Renjie Tong',
   zhName: '佟仁杰',
@@ -22,8 +23,22 @@ window.profile = {
       title: { zh: 'AI for Physics', en: 'AI for Physics' },
       image: 'assets/spin.svg',
       intro: {
-        zh: '热涨落让同一磁体从相同初态走向不同终态。能否用流匹配直接预测终态分布？',
-        en: 'Thermal fluctuations can lead a magnet from the same initial state to many different final states. Can flow matching predict their distribution directly?'
+        zh: '热涨落如何影响磁体的终态？我用流匹配模型 FLARE 预测终态分布，用 MagBench 比较不同模型的表现。',
+        en: 'How do thermal fluctuations shape a magnet’s final state? I use FLARE to predict the distribution of outcomes and MagBench to compare models.'
+      },
+      project: {
+        id: 'magbench',
+        name: 'MagBench',
+        label: { zh: 'AI4Phys 项目', en: 'AI4Phys project' },
+        image: 'assets/domain-wall.svg',
+        intro: {
+          zh: 'MagBench 是磁化动力学模型的评测基准，目前收录了 FLARE 等 8 个模型。速度榜比较预测磁化终态的耗时，物理表现榜考察模型能否重现热涨落、畴壁运动等现象。',
+          en: 'MagBench evaluates eight models of magnetization dynamics, including FLARE. Separate leaderboards show how fast each model predicts the final magnetization and how well it captures effects such as thermal fluctuations and domain wall motion.'
+        },
+        links: [
+          { hash: '', zh: '模型排行榜', en: 'Leaderboards' },
+          { hash: '#tasks', zh: '评测任务', en: 'Tasks' }
+        ]
       }
     },
     {

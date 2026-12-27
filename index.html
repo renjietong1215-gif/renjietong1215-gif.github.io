@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffffff">
 <title>Renjie Tong 佟仁杰 | SUSTech Physics</title>
-<meta name="description" content="佟仁杰，南方科技大学物理系。Renjie Tong studies quantum geometry, quantum transport and AI for physics at SUSTech.">
+<meta name="description" content="佟仁杰，南方科技大学物理系。Renjie Tong studies quantum geometry, quantum transport and AI for physics at SUSTech. Explore FLARE and MagBench for magnetization dynamics.">
 <link rel="icon" href="favicon.svg">
 <link rel="stylesheet" href="base.css?v=magbench1">
-<link rel="stylesheet" href="sections.css?v=magbench1">
+<link rel="stylesheet" href="sections.css?v=ai4phys1">
 <script src="appearance.js?v=lune1"></script>
-<script src="profile.js?v=aps1"></script>
-<script defer src="sections.js?v=magbench1"></script>
+<script src="profile.js?v=ai4phys1"></script>
+<script defer src="sections.js?v=ai4phys1"></script>
 <script defer src="wardrobe.js?v=quiet4"></script>
 <script defer src="lib/three.min.js"></script>
 <script defer src="studio.js?v=quiet3"></script>
@@ -26,11 +26,11 @@
 <script defer src="portrait.js?v=quiet4"></script>
 <script defer src="weather.js"></script>
 <script defer src="daily.js?v=quiet3"></script>
-<script defer src="site.js?v=quiet4"></script>
+<script defer src="site.js?v=ai4phys1"></script>
 </head>
 <body>
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-<symbol id="magbench" viewBox="0 0 24 24"><g transform="rotate(-32 12 12)"><ellipse cx="12" cy="12" rx="10.7" ry="6.3"/><ellipse cx="12" cy="12" rx="5.4" ry="10.8"/><circle cx="12" cy="12" r="2.8" fill="#fb5939" stroke="none"/></g></symbol>
+<symbol id="magbench-mark" viewBox="0 0 24 24"><g transform="rotate(-32 12 12)"><ellipse cx="12" cy="12" rx="10.7" ry="6.3"/><ellipse cx="12" cy="12" rx="5.4" ry="10.8"/><circle cx="12" cy="12" r="2.8" fill="#fb5939" stroke="none"/></g></symbol>
 <symbol id="scholar" viewBox="0 0 24 24"><path d="m1 9 11-6 11 6-11 6z" fill="currentColor"/><path d="M5 13v4q7 5 14 0v-4l-7 3.8z" fill="currentColor"/><path d="M22 10v7"/></symbol>
 <symbol id="git" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 1A11 11 0 0 0 8.52 22.44c.55.1.75-.23.75-.53v-2c-3.06.68-3.7-1.29-3.7-1.29-.5-1.27-1.22-1.61-1.22-1.61-1-.68.07-.67.07-.67 1.1.08 1.68 1.13 1.68 1.13.98 1.69 2.57 1.2 3.2.92.1-.71.38-1.2.7-1.48-2.44-.28-5-1.22-5-5.44 0-1.21.42-2.2 1.13-2.98-.11-.28-.49-1.41.11-2.94 0 0 .93-.3 3.03 1.13a10.5 10.5 0 0 1 5.52 0c2.09-1.43 3.02-1.13 3.02-1.13.61 1.53.23 2.66.11 2.94a4.3 4.3 0 0 1 1.13 2.98c0 4.23-2.57 5.16-5.02 5.43.4.34.75 1.02.75 2.06v2.95c0 .3.2.64.76.53A11 11 0 0 0 12 1Z"/></symbol>
 <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/></symbol>
@@ -60,7 +60,7 @@
     <nav id="nav">
       <a href="#home" data-zh="首页" data-en="Home" aria-current="location">首页</a>
       <a href="#research" data-zh="研究方向" data-en="Research">研究方向</a>
-      <a href="#publications" data-zh="学术论文" data-en="Publications">学术论文</a>
+      <a href="#publications" data-zh="学术成果" data-en="Papers &amp; Projects">学术成果</a>
       <a href="#about" data-zh="关于我" data-en="About">关于我</a>
     </nav>
     <div class="switches">
@@ -101,7 +101,7 @@
         <div class="social">
           <a id="profile-scholar" href="https://scholar.google.com/citations?user=pbD45Y8AAAAJ&amp;hl=zh-CN" target="_blank" rel="noopener noreferrer" aria-label="Google Scholar"><svg aria-hidden="true"><use href="#scholar"/></svg><span><span class="scholar-prefix">Google </span>Scholar</span></a>
           <a id="profile-git" href="https://github.com/renjietong1215-gif" target="_blank" rel="noopener noreferrer"><svg><use href="#git"/></svg>GitHub</a>
-          <a id="profile-magbench" href="https://renjietong1215-gif.github.io/magbench-site/"><svg aria-hidden="true"><use href="#magbench"/></svg>MagBench</a>
+          <a id="profile-magbench" href="https://renjietong1215-gif.github.io/magbench-site/"><svg aria-hidden="true"><use href="#magbench-mark"/></svg>MagBench</a>
           <a id="email" hidden></a>
         </div>
       </div>
@@ -113,6 +113,6 @@
   <a id="meteo-credit" hidden href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" data-zh="天气数据来自 Open-Meteo" data-en="Weather by Open-Meteo">天气数据来自 Open-Meteo</a>
   <a href="#home"><span data-zh="回到顶部" data-en="Back to top">回到顶部</span><svg><use href="#up"/></svg></a></footer>
 <aside id="suggest" class="bubble" hidden aria-live="polite"></aside>
-<noscript>请启用 JavaScript 以查看论文和互动场景。Please enable JavaScript for publications and the interactive portrait.</noscript>
+<noscript>请启用 JavaScript 以查看论文、项目介绍和互动场景。Please enable JavaScript for papers, project descriptions and the interactive portrait.</noscript>
 </body>
 </html>

@@ -87,7 +87,8 @@
   }
   function currentSection(bar=document.querySelector('header').offsetHeight){
     if(scrollY+innerHeight>=document.documentElement.scrollHeight-3){
-      return location.hash==='#publications'&&$('publications').getBoundingClientRect().top>=-35?'publications':'about';
+      const target=$(location.hash.slice(1));
+      return target?.closest('#publications')&&target.getBoundingClientRect().top>=-35?'publications':'about';
     }
     const threshold=bar+Math.max(90,innerHeight*.14);
     return ids.filter(id=>$(id)?.getBoundingClientRect().top<=threshold).pop()||'home';
