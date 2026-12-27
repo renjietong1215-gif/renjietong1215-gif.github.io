@@ -102,23 +102,29 @@ window.plushScene=(S,parent,hands)=>{
   const tail=joint(body,'Tail tip',846,856,-91);
   panel(joint(tail,'Tipped tail',-846,-856,91),'Plume',[[507,876,1011,-169,-65],[564,834,1063,-154,-21],[668,837,1125,-163,-13],[747,913,1125,-155,-40],[858,817,1092,-162,-41],[984,817,1018,-134,-80]],24,31);
   const chin=[628,446,176],ears=[[371,195,151],[841,162,139]];
+  // Critically damped travel between the belly, chin and ears. The velocity
+  // survives repeated visitor taps, so changing direction never snaps a wrist.
   const follow=(a,key,dest,speed)=>{
-    const m=a.state;
-    return m[key]=mix(m[key]??dest,dest,1-exp(-a.dt*speed));
+    const m=a.state,velocity=key+'Velocity';
+    const offset=(m[key]??dest)-dest,k=exp(-a.dt*speed);
+    const v=m[velocity]||0,d=v+speed*offset;
+    m[velocity]=k*(v-d*speed*a.dt);
+    return m[key]=clamp(dest+k*(offset+a.dt*d));
   };
   function pose(a){
     const {t,active:z,state:m}=a;
     const mouse=z==='ear-l'||z==='ear-r'||z==='chin';
-    const natural=windowed(t,4.1,5.02,7.2,8.12)+windowed(t,10.1,11.1,12.5,13.4);
+    const natural=windowed(t,3.98,4.77,7.14,7.97)+windowed(t,9.87,10.64,12.35,13.16);
     const pinned=t<(m.until||0);
-    const target=pinned?m.lock:mouse?z:natural>.49?(t<9?'ear-l':'ear-r'):'chin';
+    const target=pinned?m.lock:mouse?z:null;
     const nestle=windowed(t,6.7,8.19,9.07,10.3);
     const wave=windowed(t-(m.wave??-50),0,.32,1.16,1.77);
     m.waveAmt=wave;
-    const left=target==='ear-l',right=target==='ear-r';
-    m.upL=follow(a,'earLeft',left?1:0,4.9);
-    m.upR=follow(a,'earRight',right?1:0,4.9);
-    m.swap=follow(a,'swapHand',right?1:0,4.75);
+    const left=target?+(target==='ear-l'):t<9?natural:0;
+    const right=target?+(target==='ear-r'):t>=9?natural:0;
+    m.upL=follow(a,'earLeft',left,9.2);
+    m.upR=follow(a,'earRight',right,9.2);
+    m.swap=follow(a,'swapHand',right,5.31);
     // Scratch in two or three small strokes, then rest a fingertip on the pile.
     const strokes=max(windowed(t,1.76,2.02,3.51,3.81),windowed(t,5.04,5.31,6.51,6.91),
       windowed(t,8.33,8.65,9.44,9.81),windowed(t,11.11,11.43,12.51,12.91));
@@ -157,7 +163,7 @@ window.plushScene=(S,parent,hands)=>{
     // after the other hand has moved from the cheek back down to the tummy.
     for(let i=0;i<2;i++){
       const side=i===0?-1:1, lift=i?upR:upL;
-      const pet=(i?smooth(.36,.95,swap):1-smooth(.04,.63,swap));
+      const pet=(i?smooth(.239,.947,swap):1-smooth(.053,.761,swap));
       const arc=sin(PI*lift);
       const region=[mix(chin[0]+side*32,ears[i][0],lift)+side*85*arc,mix(chin[1],ears[i][1],lift)-35*arc,mix(chin[2],ears[i][2],lift)+54*arc];
       const touchStrength=stroke*pet*squeeze;
@@ -166,15 +172,15 @@ window.plushScene=(S,parent,hands)=>{
       region[2]=plushSurface(region[0],region[1])-10*touchStrength+42*arc;
       if(pet>.49)pressFur(region[0],region[1],touchStrength);
       const goal=local(face,...region);
-      const cup=local(body,608+side*100,871,174);
+      const cup=local(body,608+side*92,790,192);
       const off=(stroke-.5)*squeeze;
       const k=goal.map((v,j)=>mix(cup[j],v,pet));
       k[0]+=side*(6*off*pet+14*sin(PI*pet));
-      k[2]+=8-3.8*off*pet+56*sin(PI*pet);
+      k[2]+=8-3.8*off*pet+37*sin(PI*pet);
       const h=i?hands.right:hands.left;
       h.place({pose:'hold',to:'scratch',curl:pet,at:k,touch:true,
-        scale:.86,rot:[.035,side*.052,-side*(.06+.23*lift+.032*off)*pet+side*.09*(1-pet)],
-        bend:.37*off*pet+.028,elbow:[i?1028:338,1332+Math.max(0,1-a.w)*430,178]});
+        scale:.907,rot:[.014+.129*(1-pet),side*(.365-.045*pet),-side*(.298+.144*lift+.032*off)*pet-side*.22*(1-pet)],
+        bend:.178*off*pet+.021});
     }
     mark('ear-l',face,...ears[0],70,69);mark('ear-r',face,...ears[1],70,69);
     mark('chin',face,...chin,118,62);

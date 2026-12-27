@@ -175,7 +175,7 @@ window.gameScene=(S,parent,hands)=>{
       surprise:.62*startled,blush:.63*blush,close:.81*windowed(e,.64,.73,.77,.88)};
   }
   function place(a,mark){
-    const {state:m,t,w}=a;
+    const {state:m,t}=a;
     const {fold,drop,settle,release,hide:g,elapsed:e}=m;
     const at=min(t,(m.caught??putAway)+.12),f=floor(at*15),motion=1-release;
     if(m.frame!==f){screen(at,m.noticed);m.frame=f}
@@ -199,33 +199,50 @@ window.gameScene=(S,parent,hands)=>{
     talisman.rotation.z=.097*sin(t*3.46)+.31*arc;
     // The journal starts in front of the table, below the crop. Bring it
     // over the lid, then lower the last few millimetres onto the case.
-    set(cover,144*(1-g)-5*g,47-431*(1-g),-46-49*sin(PI*g)+245*(1-g)**3);
+    const lift=smooth(0,.44,g),push=smooth(.17,1,g);
+    set(cover,56*(1-push)-5*push,47-257*(1-push),-46-54*sin(PI*g)+237*(1-lift));
     rotate(cover,.077*(1-g),0,-.082+.26*(1-g));
     cover.visible=g>.001;
     const blend=(a,b,v)=>a.map((p,i)=>mix(p,b[i],v));
     const pad=(i)=>{
       const s=i?1:-1,b=beat(i);
-      const grip=local(base,s*(151+1.4*b+(i?0:24*settle)),94+2.1*b,47.1-.7*b);
-      const rot=[pitch+hinge-.011-.18*settle,yaw+s*.008,roll+s*.013];
-      return {grip,rot,s,b};
+      const grip=local(base,s*(173.4+1.1*b+(i?0:21*settle)),94.79+1.1*b,48.64+.36*b);
+      const gripAngle=new T.Quaternion().setFromEuler(new T.Euler(-0.3155-.12*settle,(.2843-.21*station)*s,-(.8668+.252*station)*s,'ZYX'));
+      const combined=new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,roll,'ZYX'))
+        .multiply(base.quaternion).multiply(gripAngle);
+      const rad=new T.Euler().setFromQuaternion(combined,'ZYX');
+      const rot=[rad.x,rad.y,rad.z];
+      return {grip,rot,b};
     };
-    const extra=496*(1-w);
     for(let i=0;i<2;i++){
-      const {grip,rot,s,b}=pad(i),hand=i?hands.right:hands.left;
-      const reach=i?release:0;
-      const press=local(lid,158,-84+20*fold,44+2*fold);
-      let point=blend(grip,press,reach);
-      let wrist=blend(rot,[pitch+lid.rotation.x+.018,yaw-.023,roll+.084],reach);
-      if(i){
-        point[0]+=68*sin(PI*reach);point[2]+=80*sin(PI*reach);
+      const {grip,rot,b}=pad(i),hand=i?hands.right:hands.left;
+      if(!i||!release){
+        hand.place({pose:'pad',to:'resting',at:grip,scale:.881,press:b,rot});
+        continue;
       }
-      const lay=i&&m.noticed?smooth(.94,1.59,e):0;
-      const land=local(cover,189-9*settle,-58+24*settle,-48);
-      point=blend(point,land,lay);
-      point[0]+=46*sin(PI*lay);point[2]+=31*sin(PI*lay);
-      wrist=blend(wrist,[pitch+hinge-PI+.076,yaw+s*.14,roll-.193],lay);
-      hand.place({pose:'pad',to:'resting',curl:max(lay,reach),at:point,scale:.836,press:b,rot:wrist,
-        elbow:[i?1012:358,1291+extra,186]});
+      const reach=release;
+      const lay=m.noticed?smooth(.964,1.477,e):0;
+      // As the right edge tips down the pads roll over the case. After
+      // release the hand collects the notebook from just below the desk.
+      const tip=local(lid,119+13*fold,-109+8*fold,40);
+      const slide=local(cover,115,-6,-26);
+      const arc=sin(PI*reach),sweep=sin(PI*lay);
+      const point=blend(tip,slide,lay);
+      point[0]+=16*sweep;
+      point[1]-=16*sweep;
+      const press=blend([.215,.233,-.57],[-1.123,.836,.29],fold);
+      // Keep the palm almost parallel to the actual notebook, including
+      // during the last few degrees of tilt before it comes to rest.
+      const surfaceFrame=new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,roll,'ZYX'))
+        .multiply(base.quaternion).multiply(cover.quaternion)
+        .multiply(new T.Quaternion().setFromEuler(new T.Euler(PI+.056,.068,-.481,'ZYX')));
+      const surfaceRoll=new T.Euler().setFromQuaternion(surfaceFrame,'ZYX');
+      const rest=blend(press,[surfaceRoll.x,surfaceRoll.y,surfaceRoll.z],lay);
+      const wrist=blend(rot,rest,reach);
+      hand.place({pose:'pad',to:'resting',curl:reach,at:grip,scale:.881,press:b,rot:wrist,
+        pinch:{at:point,weight:reach,offset:[61*arc,-9*arc,63*arc]},
+        plane:{obj:lay<.5?lid:cover,dir:lay<.5?1:-1,z:lay<.5?30.5:17.5,
+          weight:reach*(1-windowed(lay,.013,.411,.67,.98))}});
     }
     if(!m.noticed&&e<0)mark('game',device,0,-45,27,238,148);
     if(g>.62)mark('decoy',cover,0,25,-18,246,108);

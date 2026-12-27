@@ -1,6 +1,6 @@
 // The character, her hands and the things she touches all use the same local coordinates.
 // Positive X points to the right, height in the drawing grows down, Z faces the visitor.
-window.makeStudio=({T,scene,group,root,head,frame,canvas,camera,skull,coatZ,renderer,readOutfit})=>{
+window.makeStudio=({T,scene,group,root,head,frame,canvas,camera,skull,coatZ,dressArm,renderer,readOutfit})=>{
   const {PI,sin,cos,sqrt,abs,exp,pow,min,max}=Math,clamp=(v,a=0,b=1)=>min(b,max(a,v));
   const smooth=(a,b,t)=>{const v=clamp((t-a)/(b-a));return v*v*(3-2*v)};
   const windowed=(t,a,b,c,d)=>smooth(a,b,t)*(1-smooth(c,d,t));
@@ -111,7 +111,7 @@ window.makeStudio=({T,scene,group,root,head,frame,canvas,camera,skull,coatZ,rend
     };
     return material;
   }
-  const kit={T,scene,group,root,head,frame,canvas,camera,skull,coatZ,renderer,readOutfit,
+  const kit={T,scene,group,root,head,frame,canvas,camera,skull,coatZ,dressArm,renderer,readOutfit,
     clamp,smooth,windowed,mix,receiver,contact,P,coord,set,joint,table,local,rotate,mat,flat,gold,ivory,walnut,porcelain,pearl,tex,
     mesh,ball,roundBox,ring,lathe,pipe,join,surface,point};
   return kit;

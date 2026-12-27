@@ -124,7 +124,7 @@
         smile:.085*(1-lift)+.22*enjoy,brow:.11*enjoy};
     }
     function place(a,mark){
-      const {t,state:{lift,sip,enjoy},w}=a;
+      const {t,state:{lift,sip,enjoy}}=a;
       const lip=local(head,694,450,skull(694,450)+4,parent);
       const theta=.066*(1-lift)-.027*lift-.214*sip;
       const x=mix(739+6*sin(1.21*t),lip[0]+1.5,lift);
@@ -133,9 +133,8 @@
       set(cup,x,y,z);rotate(cup,theta,-.085*(1-lift),.025*cos(t*1.17)*(1-lift));
       liquid.rotation.x=-theta;liquid.position.y=-max(13+5*sip,93*abs(sin(theta))+2);
       set(vapour,x,y-2,z+22);aroma(t,.92-.83*lift);
-      const down=440*(1-w);
-      hands.left.place({pose:'cradle',at:local(cup,-63,112,93),rot:[.028,-.15,-.23],scale:.82,elbow:[337,1273+down,131]});
-      hands.right.place({pose:'handle',at:local(cup,155,80,38),rot:[.013,.127,-.29],scale:.79,elbow:[1015,1260+down,160]});
+      hands.left.place({pose:'cradle',at:local(cup,-56.23,184.43,74.29),basis:cup,rot:[0.2769,-0.1786,0.4249],scale:.89});
+      hands.right.place({pose:'cup',at:local(cup,176.35,66.05,31.08),basis:cup,rot:[-0.2599,0.3431,-0.4864],scale:.877});
       mark('cup',cup,0,53,80,167,110);mark('steam',cup,0,-75,0,94,83);
     }
     function tap(a,z){
@@ -253,21 +252,22 @@
     function place(a,mark){
       const {t,w,state:m}=a;
       const {peek,pour:flow,first,circle}=m;
-      // The counter stays fixed. She slides the server in from her left
-      // and lifts the kettle separately, behind the edge of the counter.
+      // Keep both handles within reach while she brings the carafe
+      // and kettle up from behind the edge of the fixed counter.
       const q=flow*smooth(.84,1,w);
       const off=1-w;
-      const slide=1170*off**1.32;
+      const slide=115*off;
       counter.material.opacity=smooth(0,.26,w);
       shadow.material.opacity=counter.material.opacity;
       setDown.position.x=690+slide;shadow.position.x=710+slide;
+      setDown.position.y=-824-415*off;
       const phi=-.038-q*(.342+.019*cos(circle))+.063*peek;
       const radius=mix(28,13,first);
-      const endX=684+q*radius*sin(circle),endY=667+5*sin(1.65*t);
+      const endX=684+q*radius*sin(circle),endY=692+5*sin(1.65*t);
       const x=mix(366-19*peek,endX-278*cos(phi)+84*sin(phi),q);
       const y=mix(762-13*sin(t*1.44)+23*peek,endY+278*sin(phi)+84*cos(phi),q);
       const depth=622+q*radius*cos(circle);
-      set(kettle,x-171*off,y+553*off,depth);rotate(kettle,.086,-.05*q,phi);
+      set(kettle,x-29*off,y+575*off,depth);rotate(kettle,.086,-.05*q,phi);
       const from=local(tip,3,1,0,parent);
       const strength=smooth(.57,.89,q);
       const contact=[from[0]+5,816,from[2]+2];
@@ -283,9 +283,8 @@
       drink.scale.x=drink.scale.z=1.018-.038*drink.scale.y;
       ripple.position.x=from[0]-685;ripple.scale.setScalar(.01+strength*(.41+1.23*((t*2.81)%1)));
       vapour(t,wet*(.78+.19*q)*smooth(.92,1,w));
-      const e=400*(1-w);
-      hands.left.place({at:local(kettle,-170,21,49),rot:[.058,-.083,phi+.27],scale:.89,pose:'handle',elbow:[358,1281+e,263]});
-      hands.right.place({at:local(setDown,173,219,42),rot:[-.012,.036,-.18],scale:.85,pose:'handle',elbow:[1040,1292+e,202]});
+      hands.left.place({at:local(kettle,-175.08,10.68,36.98),basis:kettle,rot:[-0.2876,-0.564,0.7503],scale:.92,pose:'kettle'});
+      hands.right.place({at:local(setDown,199.51,222.83,17.13),rot:[0.2275,0.7581,0.0734],scale:.89,pose:'carafe'});
       mark('pot',kettle,0,0,30,166,127);
       mark('filter',pour,0,32,0,156,101);
       mark('server',setDown,0,226,0,147,97);

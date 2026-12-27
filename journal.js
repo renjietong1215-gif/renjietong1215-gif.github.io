@@ -268,7 +268,7 @@
         m.at=null;
         if(m.queued!=null){const back=m.queued;m.queued=null;turn(a,back)}
       }
-      m.flip=f;m.reach=windowed(dt,0,.42,1.38,1.98);
+      m.flip=f;m.reach=windowed(dt,0,.45,1.32,2.01);
       m.lift=windowed(dt,.12,.82,.99,1.79);
       const phase=max(0,t-m.since);
       // Short fixations, a quick return along the line, a longer pause
@@ -294,28 +294,31 @@
       rotate(volume,px,ry,rz);
       ribbon.rotation.x=-px*.69;ribbon.rotation.z=-.07+.065*sin(t*1.9)+dir*.19*fl;
       if(m.flipping)bend(m.back?1-m.flip:m.flip);
-      const e=424*(1-held);
       // Left palm supports the lower board close to the binding. The other
       // hand holds the fore edge lightly and reaches around it for a page.
-      const sit=[-213,79,-43],support=[105,164,-1.2];
-      const arc=smooth(.02,.59,m.flip),release=smooth(.55,1,m.flip);
-      // Clear the fore edge, slip a fingertip under the lower corner, guide
-      // it across the gutter and release it to settle under its own weight.
-      // The palm never follows the upper corner up towards her face.
+      const sit=[-226.61,116.15,-41.03],support=[141.22,171.12,-6.24];
+      // The index slips behind the lower fore-edge. It follows a point
+      // on the leaf until it passes the gutter, then releases the paper.
       const hand=(side,home)=>{
-        const active=side===-dir,k=active?reach:0;
-        const rest=side<0?[-.132,-.349,.25]:[-.047,.158,-.488];
+        const k=side===-dir?reach:0;
+        const rest=side<0?[-.3462,-.4513,.7527]:[-.2745,.4662,-.657];
         const guide=side<0?hands.left:hands.right;
         const grip=side===-1?'margin':'binding';
         const anchor=local(volume,...home);
-        const h=side*(199-247*arc+246*release);
-        const y=89-31*arc+41*release,z=-108-153*sin(PI*m.flip)-19*arc;
-        const contact=local(volume,h,y,z);
-        const rot=rest.map((r,j)=>mix(r,[.55,-side*.35,-side*.31][j],k));
+        const p=m.back?1-m.flip:m.flip;
+        const v=.884,u=.927;
+        const phase=p+sin(PI*p)*(.133*(.45-v)+.08*u);
+        const b=sin(PI*phase);
+        const follow=1-smooth(.51,.98,m.flip);
+        const edge=side*207;
+        const x=mix(edge,-220*u*cos(PI*phase)-19*b*sin(PI*u),follow);
+        const y=113-9*b*follow+18*(1-follow);
+        const z=-106-(170*b-8)*follow;
+        const contact=local(volume,x,y,z);
+        const rot=rest.map((r,j)=>mix(r,[-.195,side*(.079+.25*b),-side*(1.02-.33*b)][j],k));
         const out=sin(k*PI);
-        guide.place({at:anchor,basis:volume,rot,scale:.856,pose:grip,to:'turn',curl:k,
-          pinch:k?{at:contact,weight:k,offset:[side*(side<0?81:91)*out,(side<0?34:97)*out,0]}:null,
-          elbow:[side<0?288+52*k:936-20*k,1307+e,192]});
+        guide.place({at:anchor,basis:volume,rot,scale:.895,pose:grip,to:'turn',curl:k,
+          pinch:k?{at:contact,weight:k,offset:[side*(side<0?36:45)*out,(side<0?51:64)*out,13*out]}:null});
       };
       hand(-1,sit);hand(1,support);
 
@@ -359,12 +362,12 @@
         smile:.38*glance+.18*windowed(t,2.46,3.53,3.9,5.61),brow:.12*glance,tilt:-.062*give,spine:.013,shift:-14};
     }
     function place(a,mark){
-      const {t,w:held,state:{give:g}}=a,fall=1-held;
+      const {t,state:{give:g}}=a;
       const rx=-.39*(1-g)-.105*g,ry=.19-.074*g,rz=-.14+.29*g+.014*sin(t*1.05);
-      set(folio,542+90*g,1041-188*g+3.2*cos(t*1.43),589+301*g);
+      set(folio,542+90*g,1041-188*g+3.2*cos(t*1.43),565+248*g);
       rotate(folio,rx,ry,rz);
-      hands.left.place({at:local(folio,-152,68+50*g,21),scale:.84,pose:'page',rot:[rx,ry-.17,rz+.085],elbow:[307,1304+465*fall,206]});
-      hands.right.place({at:local(folio,118+18*g,206+14*g,18),scale:.834,pose:'page',rot:[rx-.05,ry+.16,rz-.41],elbow:[933,1308+465*fall,180]});
+      hands.left.place({at:local(folio,-176.03,153.4,23.74),scale:.885,pose:'page',basis:folio,rot:[-0.0235,-0.7589,0.365]});
+      hands.right.place({at:local(folio,149.69,239.94,26.61),scale:.89,pose:'ledge',basis:folio,rot:[0.1804,0.5639,-0.2432]});
       mark('take',folio,0,0,12,214,262);
     }
     function tap(a,z){

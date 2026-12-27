@@ -18,6 +18,7 @@ window.makePortrait=function(canvas,initialHair){
   const atlas=makeCanvas(1254,1254),paint=atlas.getContext('2d');
   const texture=new T.CanvasTexture(atlas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
   let outfit=null,wind=0;
+  const gusset={value:new T.Vector4()};
   const dye={value:new T.Color(initialHair)},cheeks={value:0};
 
   const paintMat=new T.MeshBasicMaterial({map:texture,side:T.DoubleSide,alphaTest:.22});
@@ -30,8 +31,8 @@ window.makePortrait=function(canvas,initialHair){
   const hairMat=paintMat.clone();hairMat.side=T.FrontSide;
   // Lightness-preserving pigment tint. The artist's original, sunlit pink is the neutral swatch.
   hairMat.onBeforeCompile=shader=>{
-    shader.uniforms.roseBlush=cheeks;shader.uniforms.dye=dye;shader.uniforms.hairPaint={value:paintMask};
-    shader.fragmentShader='uniform sampler2D hairPaint; uniform vec3 dye; uniform float roseBlush;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+    shader.uniforms.roseBlush=cheeks;shader.uniforms.armSpace=gusset;shader.uniforms.dye=dye;shader.uniforms.hairPaint={value:paintMask};
+    shader.fragmentShader='uniform sampler2D hairPaint; uniform vec4 armSpace; uniform vec3 dye; uniform float roseBlush;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
       vec3 rgb=diffuseColor.rgb;
       float l=dot(rgb,vec3(.30,.55,.15));
@@ -39,6 +40,14 @@ window.makePortrait=function(canvas,initialHair){
       vec3 base=vec3(0.9131,0.25818,0.38643);
       float amount=smoothstep(.018,.31,distance(dye,base));
       vec2 pt=vec2(vMapUv.x,1.-vMapUv.y)*1254.;
+      // The inner sleeve and bodice separate below the cuff when the
+      // elbow opens. Both the lining and the tresses share this contour.
+      if(armSpace.z>.015 && pt.y>1045.){
+        float u=clamp((pt.y-1045.)/209.,0.,1.);
+        float edge=armSpace.x+armSpace.y*(1.-u);
+        float span=armSpace.z*smoothstep(0.,.8,u);
+        if(abs(pt.x-edge)<span)discard;
+      }
       vec3 channels=texture2D(hairPaint,vMapUv).rgb;
       // Green marks the fine red-gold wisps that cross the lace and embroidery.
       // Use hue and chroma here so that gaps between hairs keep the fabric colour.
@@ -308,6 +317,7 @@ window.makePortrait=function(canvas,initialHair){
   function settleLocks(){
     frame.updateWorldMatrix(true,false);
     for(const {mesh,pos,raw,bindings} of anchors){
+      pos.array.set(raw);
       mesh.updateWorldMatrix(true,false);
       const m=align.copy(mesh.matrixWorld).invert().multiply(frame.matrixWorld).elements;
       for(const [i,w,z] of bindings){
@@ -566,9 +576,76 @@ window.makePortrait=function(canvas,initialHair){
     (movable?sparkle:claspLight).position.set(sx-anchor[0],-sy+anchor[1],coatZ(sx,sy)+17-anchor[2]);
   }
   const atelier=window.makeAtelier?.({T,frame,head,falls,strands,group,paintMat,hairMat,dye,coatZ,surface,clearMeshes});
+  // The bodice and back curls share a narrow seam at the shoulder. Bind
+  // that seam, the sleeve and the exposed part of the upper arm to the
+  // same elbow. The centre panel and both sides of the neck stay fixed.
+  const sleeveFit={
+    // left and right centres at shoulder, cuff and elbow, half widths
+    nocturne:[[412,420,478,79],[947,956,902,74]],
+    jade:    [[407,396,395,73],[942,956,918,70]],
+    rose:    [[410,412,453,75],[942,972,913,72]],
+    iris:    [[411,386,399,98],[944,971,960,91]],
+    garnet:  [[411,379,384,98],[944,982,972,93]],
+    knit:    [[412,397,385,97],[947,974,963,90]]
+  };
+  const armLinks=[[],[]];
+  function fitUpperArms(){
+    armLinks[0].length=armLinks[1].length=0;
+    for(const obj of [...clothes.children,...falls.flatMap(f=>f.groom.children)]){
+      const pos=obj.geometry.attributes.position;
+      const raw=obj.sourcePositions||pos.array.slice();
+      for(let i=0;i<pos.count;i++){
+        const k=i*3,x=raw[k],y=-raw[k+1],z=raw[k+2];
+        if(y<741||x>609&&x<785)continue;
+        const right=+(x>690),[a,b,c,h]=sleeveFit[outfit][right];
+        const q=clamp((y-741)/513);
+        const mid=q<.58?a+(b-a)*q/.58:b+(c-b)*(q-.58)/.42;
+        const inter=abs(x-mid);
+        const inside=right?x<mid:x>mid;
+        const blend=1-ease((inter-h*(inside?.68:.84))/(h*(inside?.62:1.08)));
+        const w=q*(.71+.29*ease(q/.67))*blend;
+        if(w>.0001)armLinks[right].push({obj,pos,i,x,y,z,w,mid,q,inter});
+      }
+    }
+  }
+  function dressArm(side,elbow,strength){
+    const right=+(side>0),list=armLinks[right];
+    if(!list.length)return;
+    const [,b,c,h]=sleeveFit[outfit][right];
+    const bare=['nocturne','jade','rose'].includes(outfit);
+    const f=strength*(bare?1:.265);
+    const dx=clamp(elbow.x-c,-156,156)*f;
+    const dy=clamp(-elbow.y-1245,-224,33)*f;
+    const dz=clamp(elbow.z-136,0,399)*f;
+    if(right)gusset.value.set(c-h*.985,b-c,bare?h*.383*ease((dx-27)/107)*ease((-dy-17)/109):0,0);
+    let old=null;
+    for(const {obj,pos,i,x,y,z,w,q,mid,inter} of list){
+      if(old!==obj){
+        old=obj;
+        obj.updateWorldMatrix(true,false);
+        align.copy(obj.matrixWorld).invert().multiply(frame.matrixWorld);
+        pos.needsUpdate=true;
+      }
+      // Apply deltas in the chest frame also to the locks crossing the
+      // garment, preserving the registration of the two original surfaces.
+      const e=align.elements;
+      const shrink=(x-mid)*.18*q*f;
+      const roll=bare?.18+.82*q*q:.57+.43*q;
+      const a=w*(dx*roll-shrink),v=-w*dy,r=w*(dz*q+f*(25-27*(inter/h)**2));
+      if(obj.parent===clothes){
+        pos.setXYZ(i,x+a,-y+v,z+r);
+      }else{
+        const raw=obj.sourcePositions;
+        const follow=raw?1:0;
+        const ox=follow?pos.getX(i):x,oy=follow?pos.getY(i):-y,oz=follow?pos.getZ(i):z;
+        pos.setXYZ(i,ox+e[0]*a+e[4]*v+e[8]*r,oy+e[1]*a+e[5]*v+e[9]*r,oz+e[2]*a+e[6]*v+e[10]*r);
+      }
+    }
+  }
+
   function wear(id,image,details){
     if(outfit===id)return;
-    outfit=id;
+    outfit=id;gusset.value.set(0,0,0,0);
     paint.clearRect(0,0,1254,1254);paint.drawImage(image,0,0,1254,1254);texture.needsUpdate=true;
     clearMeshes(clothes);clearMeshes(jewels);clearMeshes(pendantSolid);
     const cut=cuts[id];
@@ -576,6 +653,7 @@ window.makePortrait=function(canvas,initialHair){
     tailorMask(id,torso);
     fitHair();settleLocks();atelier?.tailor(id);
     shell(clothes,'Tailored bodice '+id,torso,116,torsoZ,(x,y,a)=>y<589?[684+a*43,558,0]:[455+a*115,783+(y-589)*.64,0],atelier?.fabric??hairMat,(x,y)=>[x,y<543?545+.1*(y-450):y]);
+    fitUpperArms();
     const [px,py]=details.pin;
     jewel.position.set(px,-py,skull(px,py)+8);
     cabochon(pendantSolid,'Drop',details.gem,true);
@@ -589,7 +667,7 @@ window.makePortrait=function(canvas,initialHair){
     const d=(time-center)/length;
     return d<0?ease(1+(d+.014)/.088):1-ease((d-.021)/.147);
   }
-  const moments=window.makeMoments?.({T,scene,group,root,head,frame,canvas,camera,skull,coatZ,renderer,readOutfit:()=>outfit});
+  const moments=window.makeMoments?.({T,scene,group,root,head,frame,canvas,camera,skull,coatZ,dressArm,renderer,readOutfit:()=>outfit});
   function pose(t,s=state){
     const act=moments?.plan(t,s)||{}, engage=act.weight||0;
     const age=max(0,s.age??10),{react}=s;
