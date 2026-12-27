@@ -60,6 +60,13 @@
 #sections .fields h3:lang(zh) { letter-spacing: 0; font-size: clamp(1.28rem, 1.77vw, 1.65rem); font-weight: 650; }
 #sections .fields p { font-size: 1.01rem; line-height: 1.68; margin-bottom: 13px; text-wrap: pretty; }
 #sections .fields p:lang(zh) { line-height: 1.85; }
+#sections .field-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 clamp(14px, 1.6vw, 23px);
+  margin-top: auto;
+}
+#sections .field-links a { white-space: nowrap; }
 #sections .fields a, #sections .talks a {
   display: inline-flex;
   align-items: center;
@@ -185,6 +192,7 @@
 #sections .cite-tools .cite-copy { color: #fff; background: var(--accent); border-radius: 7px; padding: 9px 15px; }
 #sections .cite-tools .cite-copy:hover { filter: brightness(.91); }
 @media (max-width: 990px) {
+  #sections .field-links a { font-size: .88rem; gap: 4px; }
   #sections .pub-controls { flex-direction: column-reverse; align-items: flex-start; }
   #sections .pub-controls button { font-size: .92rem; }
   #sections .bio-block { grid-template-columns: 1.35fr 1fr; gap: 5%; }

@@ -55,6 +55,9 @@
     const heading = (cn, en) => `<h2>${t(cn, en)}${zh ? `<span lang="en">${en}</span>` : ''}</h2>`;
     const filterButton = (id, label) => `<button type="button" data-filter="${id}" aria-pressed="${filter === id}">${label}</button>`;
     const equalLabel = t('共同贡献', 'Equal contribution');
+    const magbench = document.getElementById('profile-magbench');
+    const projectLink = magbench ? `<a href="${escape(magbench.href)}"
+      aria-label="MagBench · ${t('磁化动力学基准测试', 'Magnetization dynamics benchmark')}">MagBench${icon('open')}</a>` : '';
 
     function entry(paper, index) {
       const { journal, volume, pages, authors, equal, year, title, doi, arxiv, accepted, code, key } = paper;
@@ -92,10 +95,13 @@
             <img src="${escape(topic.image)}" width="460" height="202" alt="">
             <h3>${local(topic.title)}</h3>
             <p>${local(topic.intro)}</p>
-            <a href="#publications" data-related="${topic.id}"
-              aria-label="${local(topic.title)} · ${t('相关论文', 'Related work')}">
-              ${t('相关论文', 'Related work')}${icon('arrow')}
-            </a>
+            <div class="field-links">
+              <a href="#publications" data-related="${topic.id}"
+                aria-label="${local(topic.title)} · ${t('相关论文', 'Related work')}">
+                ${t('相关论文', 'Related work')}${icon('arrow')}
+              </a>
+              ${topic.id === 'ai' ? projectLink : ''}
+            </div>
           </article>`).join('')}
         </div>
       </section>
