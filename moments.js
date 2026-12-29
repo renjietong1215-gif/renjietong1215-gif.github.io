@@ -6,7 +6,30 @@ window.makeMoments=options=>{
   const {T,table,joint,clamp,smooth,windowed,mix,point,head,frame,skull,coatZ,canvas,readOutfit}=S;
   const lengths={cat:15.4,brew:16.7,sip:10.9,read:20.5,offer:12.4,game:13.6,butterfly:16.32};
   const builders={cat:window.plushScene,brew:window.brewScene,sip:window.sipScene,read:window.paperScene,offer:window.paperScene,game:window.gameScene,butterfly:window.butterflyScene};
+  const additions=window.SakuraMoves?.entries||{};
+  for(const [id,entry] of Object.entries(additions)){
+    lengths[id]=entry.duration;
+    builders[id]=entry.build;
+  }
   const list=Object.keys(builders).filter(id=>!!builders[id]);
+  S.landscape={scene:'window',type:'petals',wind:0,effects:true};
+  S.response={};
+  // A small reminder from the last window the visitor touched. Kept only
+  // during this visit, independent of outfit changes and of the paper list.
+  S.keepsake='';
+  function surroundings(scene,show=true,wind=0){
+    const sky=S.landscape;
+    // A slow scene decode or an owner changing the preview must not leave
+    // the old gesture drawing stars on a new rainy window.
+    if(cur?.id==='sky'&&cur.end==null){
+      if(!show)stop();
+      else if(sky.scene!==scene&&!cur.lowering)play('sky',0,cur.user);
+    }
+    sky.scene=scene;
+    sky.type=window.SakuraSeasons?.scenes[scene]?.[2]||'petals';
+    sky.effects=show;
+    sky.wind=clamp(wind/35);
+  }
   const studios={},targets=[];
   // A book is already close to the desk. The pot needs a steadier lift,
   // while the little console can be picked up almost in one gesture.
@@ -21,6 +44,10 @@ window.makeMoments=options=>{
   const shade=S.mesh(table,'Soft contact',new T.PlaneGeometry(1,1),S.flat(0xffffff,{map:wash,transparent:true,depthWrite:false}));
   shade.visible=false;
   const shadows={cat:[746,921,623,717],brew:[633,918,870,539],read:[566,962,645,387],offer:[655,889,669,670],game:[729,919,538,358],butterfly:[0,0,0,0],sip:[698,779,412,336]};
+  for(const [id,entry] of Object.entries(additions)){
+    timing[id]=entry.timing;
+    shadows[id]=entry.shadow||[0,0,0,0];
+  }
   let now=0,previous=0,lastTick=0,cur=null,follow=null,hands=null,visibleZone='',hoverStart=0;
   let listener=()=>{};
   let width=0,height=0;
@@ -49,6 +76,7 @@ window.makeMoments=options=>{
   function finish(){
     if(!cur)return;
     const {id,index}=cur;
+    cur.view.leave?.(cur);
     cur.parent.visible=false;hands.hide();cur=null;shade.visible=false;
     listener('end',{id,index});
     if(follow){const q=follow;follow=null;open(...q)}
@@ -67,6 +95,7 @@ window.makeMoments=options=>{
   }
   function plan(t,s){
     previous=now;now=t;
+    S.response={};
     if(!cur)return {};
     if(now<previous)cur.start+=now-previous;
     cur.t=now-cur.start;
@@ -89,13 +118,14 @@ window.makeMoments=options=>{
     a.w=held;
     a.active=visibleZone;a.over=now-hoverStart;
     const side=a.id==='read'?-1:a.id==='offer'?-1:1;
-    const drop=a.id==='read'||a.id==='game'?517:a.id==='brew'||a.id==='butterfly'?0:795;
+    const drop=additions[a.id]?0:a.id==='read'||a.id==='game'?517:a.id==='brew'||a.id==='butterfly'?0:795;
     a.parent.position.y=-drop*(1-held);
     a.parent.position.x=drop?side*(1-held)*(71+43*held):0;
     a.parent.position.z=drop?-126*(1-held):0;
-    const act=a.view.pose(a);
+    const act=a.view.pose(a,s);
     for(const p in act)act[p]*=/^(look|down|gazeX|gazeY|focus|narrow)$/.test(p)?gaze:body;
     act.weight=gaze;
+    act.observing=additions[a.id]?gaze:0;
     return act;
   }
   // Reproject the actual contacts in the current pose. The same list handles hover,
@@ -134,11 +164,26 @@ window.makeMoments=options=>{
   function hover(zone){
     if(zone!==visibleZone){visibleZone=zone;hoverStart=now}
   }
+  // Pick once on pointer down. A single drag stays attached to this prop
+  // even if it moves under the hand, and cannot carry into a new scene.
+  function grab(zone){
+    const a=cur;
+    if(!a||a.w<.62||a.lowering||!a.view.grab)return null;
+    const gesture=a.view.grab(a,zone);
+    if(!gesture)return null;
+    return (dx,dy,end)=>{
+      if(cur!==a||a.lowering||a.end!=null)return;
+      const height=(S.camera.top-S.camera.bottom)*500;
+      a.length=Math.max(a.length,a.t+3.97);
+      gesture(dx*height,dy*height,end);
+    };
+  }
   function tap(zone){
     if(!cur||cur.end!==null)return false;
     return !!cur.view.tap?.(cur,zone);
   }
-  return {play,stop,plan,place,reproject,pick,hover,tap,configure,list,targets,
+  return {play,stop,plan,place,reproject,pick,hover,tap,grab,configure,list,targets,surroundings,
+    get response(){return S.response},get keepsake(){return S.keepsake},
     get current(){return cur?.id||''},get paper(){return cur?.id==='offer'?cur.index:-1},
     get spread(){return cur?.id==='read'?cur.index:-1},
     get time(){return cur?.t??0},get view(){return cur?.view},

@@ -5,30 +5,96 @@ window.wireDaily=api=>{
   const m=girl.moments;
   const intro=$('interlude'),chooser=$('daily'),panel=$('pastimes'),aside=$('aside-line');
   const pick=$('discover'),label=pick.querySelector('span');
+  const shelves=[
+    ['窗景','Window',['sky','curtain','chime','fan','flower','bubbles']],
+    ['书桌','Desk',['write','orrery','read','offer','brew','sip']],
+    ['闲时','Leisure',['wave','ribbon','nap','cat','butterfly','game']]
+  ];
   const options={
-    cat:['cat','陪猫猫玩','Pet the cat'],
-    brew:['pour','手冲咖啡','Pour-over'],
-    sip:['cup','尝一口','Coffee break'],
+    sky:['sky','接花瓣','Catch petals'],
+    curtain:['drape','拉开纱帘','Draw curtains'],
+    chime:['bell','拨风铃','Wind chime'],
+    fan:['fan','摇折扇','Folding fan'],
+    flower:['bloom','闻山茶','Camellia'],
+    bubbles:['bubbles','吹泡泡','Blow bubbles'],
+    write:['pen','写手记','Take notes'],
+    orrery:['orbit','转星仪','Orrery'],
     read:['book','读书','Read a book'],
     offer:['letter','递篇论文','Get a paper'],
-    game:['console','偷偷玩游戏','Play a game'],
+    brew:['pour','手冲咖啡','Pour-over'],
+    sip:['cup','尝一口','Coffee break'],
+    wave:['hello','挥手问好','Say hello'],
+    ribbon:['bow','整理发带','Fix ribbons'],
+    nap:['sleep','托腮打盹','Take a nap'],
+    cat:['cat','陪猫猫玩','Pet the cat'],
     butterfly:['butterfly','逗蝴蝶','Butterfly'],
-    sky:['sky','窗边拾光','Window lights'],
+    game:['console','偷偷玩游戏','Play a game'],
     rest:['back-home','回到窗边','By the window']
   };
-  const rotation=['cat','read','brew','butterfly','sip','offer','game'];
   const owner=location.hostname==='127.0.0.1'&&location.pathname.startsWith('/preview/')&&window!==window.parent;
-  let mode='',take=-1,autoAt=13,idx=0,tip=0,hover='',at=0,lastTip=-30,lastPaper=-1,bookmark=0,lastHello=0;
-  let hoverAck=false,temporarilyPlaying=false,returning=false;
-  // A shared link can open a public activity once. Appearance is never read
-  // from the URL, and the normal visibility and reduced-motion rules apply.
-  const shared=new URLSearchParams(location.search).get('moment');
-  if(rotation.includes(shared)&&(!location.hash||location.hash==='#home')){
-    idx=rotation.indexOf(shared);
-    autoAt=.5;
+  let mode='',take=-1,autoAt=6.9+Math.random()*3,tip=0,hover='',at=0,lastTip=-30,lastPaper=-1,bookmark=0,lastHello=0;
+  let hoverAck=false,temporarilyPlaying=false,returning=false,shelf=0,previous='';
+  const byAction=id=>shelves.findIndex(row=>row[2].includes(id));
+  const rotation=shelves.flatMap(row=>row[2]).filter(id=>m.list.includes(id));
+  const available=id=>id!=='sky'||api.allowSky?.()!==false;
+  const tabs=document.createElement('div');
+  tabs.id='shelves';tabs.setAttribute('role','group');panel.append(tabs);
+  const actions=()=>panel.querySelectorAll('[data-daily]');
+  function chooseShelf(i){
+    shelf=i;
+    for(const [k,tab]of Array.from(tabs.children).entries()){
+      tab.textContent=t(...shelves[k].slice(0,2));
+      tab.setAttribute('aria-pressed',String(k===i));
+    }
+    for(const button of actions()){
+      const key=button.dataset.daily;
+      button.hidden=key!=='rest'&&(byAction(key)!==shelf||!available(key));
+    }
+    panel.scrollTop=0;
+  }
+  for(let i=0;i<shelves.length;i++){
+    const tab=document.createElement('button');tab.type='button';tab.dataset.shelf=i;
+    tab.onclick=()=>chooseShelf(i);tabs.append(tab);
+  }
+  // Shared links can choose an action, never wardrobe or weather. Draw
+  // without replacement. Start near the window, mixing in quieter moments
+  // especially when the study is lit at night.
+  let shared=(!location.hash||location.hash==='#home')?new URLSearchParams(location.search).get('moment'):'';
+  if(rotation.includes(shared))autoAt=.48;else shared='';
+  let bag=[];
+  function next(){
+    if(shared){
+      const pick=shared;shared='';
+      if(available(pick))return pick;
+    }
+    if(!bag.some(available))bag=rotation.filter(available);
+    // Reuse a window souvenir on the next free desk scene. Keep the
+    // no-repeats rule and let a manual selection take priority.
+    if(previous==='sky'&&collected&&bag.includes('read')){
+      bag.splice(bag.indexOf('read'),1);return 'read';
+    }
+    const type=api.skyType(),breeze=api.wind?.()||0;
+    const rain=['rain','mist'].includes(type),night=['stars','lamps'].includes(type);
+    const priority=type==='stars'?['orrery','sky','curtain']:type==='lamps'?['sky','nap','write']:
+      rain?['sky','chime','curtain']:type==='dust'?['sky','curtain','write']:['sky','chime','flower','bubbles','fan'];
+    const choices=bag.filter(id=>available(id)&&id!==previous);
+    if(!choices.length){bag=[];return next()}
+    const weights=choices.map(id=>{
+      let weight=byAction(id)===0?2:1;
+      if(priority.includes(id))weight*=1.96;
+      if(id==='sky')weight*=1.66;
+      if(id==='chime'&&breeze>12)weight*=1.46;
+      if(id==='fan'&&(api.temperature?.()??0)>=28)weight*=2.16;
+      if(id==='nap'&&night)weight*=2;
+      if(!previous&&byAction(id)>0&&!priority.includes(id))weight*=.14;
+      return weight;
+    });
+    let r=Math.random()*weights.reduce((x,y)=>x+y,0);
+    const id=choices[weights.findIndex(w=>(r-=w)<0)]||choices[0];
+    bag.splice(bag.indexOf(id),1);return id;
   }
   for(const [key,[icon]] of Object.entries(options)){
-    if(key!=='rest'&&key!=='sky'&&!m.list.includes(key))continue;
+    if(key!=='rest'&&!m.list.includes(key))continue;
     const button=document.createElement('button');
     button.type='button';button.dataset.daily=key;
     button.innerHTML='<svg aria-hidden="true"><use href="#m-'+icon+'"/></svg><span></span>';
@@ -45,14 +111,16 @@ window.wireDaily=api=>{
   function skyLabel(){
     const kind=api.skyType?.()||'petals';
     const labels={
-      rain:['画雨痕','Rain tracing'],stars:['连成星座','Draw stars'],
-      dust:['追光点','Trace light'],lamps:['点亮流萤','Fireflies'],
-      sunset:['收集晚霞','Catch sunlight'],mist:['雾中拾光','Trace the mist']
+      rain:['画雨痕','Rain tracing'],stars:['连星座','Join stars'],
+      dust:['接枫叶','Maple leaf'],lamps:['接流萤','Fireflies'],
+      sunset:['接流萤','Fireflies'],mist:['雾里画猫','Mist kitten']
     };
     const button=panel.querySelector('[data-daily="sky"]');
-    options.sky=['sky',...(labels[kind]||['花瓣起舞','Petal dance'])];
+    options.sky=['sky',...(labels[kind]||['接花瓣','Catch petals'])];
+    if(!button)return;
     button.querySelector('span').textContent=t(...options.sky.slice(1));
-    button.hidden=api.allowSky?!api.allowSky():false;
+    button.hidden=shelf!==0||!available('sky');
+    if(mode==='sky')chooser.querySelector('span').textContent=t(...options.sky.slice(1));
   }
   function translate(){
     skyLabel();
@@ -61,7 +129,9 @@ window.wireDaily=api=>{
     chooser.querySelector('use').setAttribute('href','#m-'+icon);
     chooser.setAttribute('aria-label',t('选择她的日常动作','Choose an activity')+(mode?t('，正在',' · ')+t(cn,en):''));
     panel.setAttribute('aria-label',t('日常动作','Activities'));
-    for(const button of panel.children){
+    tabs.setAttribute('aria-label',t('动作分类','Activity groups'));
+    chooseShelf(shelf);
+    for(const button of actions()){
       const key=button.dataset.daily;
       button.setAttribute('aria-pressed',String((mode||'rest')===key));
       button.querySelector('span').textContent=t(...options[key].slice(1));
@@ -105,18 +175,75 @@ window.wireDaily=api=>{
   // A little memory for this visit only. If she has just tried to hide
   // the console or poured this cup, use that context the next time.
   const visits={};
+  let collected=false;
   let lastPaw='',pawTime=-10,lastPour=-100,started=0,checks=0,excuses=0;
+  const responses={
+    wave:['你好呀。','Hi there.'],
+    ribbon:['这下两边一样高了。','There, even on both sides.'],
+    nap:['嗯？我刚刚…\n睡着了吗？','Did I just… nod off?'],
+    bell:['风又来了。','Another little breeze.'],
+    curtain:['从这里看，\n风景正好。','Such a lovely view from here.'],
+    star:['快看，是流星。','Look, a shooting star!'],
+    rain:['小水珠滑下去了。','There goes another drop.'],
+    leaf:['这一片留作书签吧。','I’ll keep this one as a bookmark.'],
+    pressed:['夹在书里，\n春天就留住了。','I’ll keep a little spring in my book.'],
+    firefly:['别动，它停下来了。','Stay still. It landed.'],
+    petal:['分你一片。','One for you.'],
+    flower:['这朵刚开，\n闻闻看。','A fresh bloom. Smell that?'],
+    fan:['有凉快一点吗？','A little cooler?'],
+    pop:['啪。','Pop!'],
+    bubbles:['再吹一串吧。','A few more, then.'],
+    write:['这里，圈一下。','Let’s circle this bit.'],
+    orbit:['仔细看，\n月亮也在转。','See the little moon go round?']
+  };
   function notify(type,d){
+    if(type==='scenery'){
+      if(d.id==='sky'&&m.keepsake)collected=true;
+      const text=d.kind==='memory'?({
+        maple:['是刚才的枫叶。','The maple leaf we caught.'],
+        heart:['雨停了也不会消失。','Even after the rain.'],
+        kitten:['连胡须也记住了。','Even the whiskers.'],
+        light:['它还在发光呢。','It’s still glowing.'],
+        star:['把那颗星留在这页。','A star to mark this page.'],
+        violet:['有一点紫藤的香气。','A hint of wisteria.'],
+        petal:['还记得那阵风吗？','Remember that little breeze?']
+      }[d.item]):responses[d.kind];
+      if(text)say(...text,d.kind==='pop'?1100:2540);
+    }
+    if(type==='sketch'){
+      collected=true;m.play('sky',d.index,true);
+    }
+    if(type==='other-side')m.play('ribbon',d.side>0?1:0,true);
+    if(type==='again')m.play(d.id,0,true);
     if(type==='start'){
+      previous=d.id;
+      bag=bag.filter(x=>x!==d.id);
+      if(panel.hidden&&byAction(d.id)>=0)chooseShelf(byAction(d.id));
       active(d.id);started=time();
+      if(d.id==='sky'){
+        if(['rain','stars'].includes(api.skyType()))visits['sky-'+api.skyType()]=d.index+1;
+        api.enableTrace();
+        if(d.user){
+          const kind=api.skyType();
+          const line=kind==='rain'?(d.index?['猜猜我画的是谁？','Guess who this is.']:['在窗边划一划，\n一起画吧。','Trace the raindrops with me.']):
+            kind==='stars'?['你也连几颗星吧。','Join a few stars with me.']:
+            kind==='mist'?['雾蒙蒙的，\n画只小猫吧。','A kitten on a misty window.']:
+            ['落到手上时，\n轻轻点一下。','Tap gently when it lands.'];
+          say(...line,2680);
+        }
+      }
       visits[d.id]=(visits[d.id]||0)+1;
+      if(d.id==='read'&&collected){
+        say('还记得窗边吗？\n碰一下书签吧。','Remember the window? Tap the bookmark.',3680);
+        collected=false;
+      }
       if(d.id==='offer')lastPaper=d.index;
       if(d.id==='game')excuses=0;
       if(d.id==='brew')checks=0;
     }
     if(type==='end'){
       if(d.id==='brew'&&time()-started>=7.1)lastPour=time();
-      active('');autoAt=time()+(returning?49:16+Math.random()*10);returning=false;
+      active('');autoAt=time()+(returning?49:10+Math.random()*11);returning=false;
       queueMicrotask(()=>{if(!m.current&&temporarilyPlaying){temporarilyPlaying=false;restore()}});
     }
     if(type==='offer'){
@@ -173,15 +300,11 @@ window.wireDaily=api=>{
     take=-1;translate();m.stop();window.focusPaper(i);
   }
   m.configure(notify);
-  function run(id,user=true){
+  function run(id,user=true,variant=null){
     if(intro.hidden||!Object.hasOwn(options,id))return;
+    if(!available(id))return;
+    if(user)shared='';
     hide();clear();quiet();
-    if(id==='sky'){
-      autoAt=time()+25;
-      if(!api.allowSky?.())return;
-      api.playSky();
-      return;
-    }
     if(id==='rest'){
       returning=!!m.current;
       m.stop(temporarilyPlaying||api.isPaused());
@@ -191,16 +314,19 @@ window.wireDaily=api=>{
     const count=profile.papers.length;
     if(!count&&id==='offer')return;
     const index=id==='read'?bookmark:id==='offer'?(lastPaper+1)%count:0;
-    m.play(id,index,user);
+    const n=variant??(id==='ribbon'?(visits.ribbon||0)%2:id==='sky'&&['rain','stars'].includes(api.skyType())?(visits['sky-'+api.skyType()]||0)%2:index);
+    m.play(id,n,user);
     autoAt=time()+30;
   }
   chooser.onclick=e=>{
     if(!panel.hidden){hide();return}
-    quiet();clear();panel.hidden=false;chooser.setAttribute('aria-expanded','true');
+    quiet();clear();
+    if(mode&&byAction(mode)>=0)chooseShelf(byAction(mode));
+    panel.hidden=false;chooser.setAttribute('aria-expanded','true');
     const box=panel.getBoundingClientRect();
     if(box.bottom>innerHeight||box.top<document.querySelector('header').getBoundingClientRect().bottom)
       panel.scrollIntoView({block:'nearest',behavior:'instant'});
-    if(e.detail===0)focusAction(panel.querySelector('[aria-pressed=true]')||panel.querySelector('button'));
+    if(e.detail===0)focusAction(tabs.children[shelf]);
   };
   function focusAction(button){
     if(!button)return;
@@ -212,11 +338,21 @@ window.wireDaily=api=>{
   panel.onkeydown=e=>{
     const keys=['ArrowUp','ArrowLeft','ArrowDown','ArrowRight','Home','End'];
     if(!keys.includes(e.key))return;
-    const buttons=Array.from(panel.children).filter(b=>!b.hidden),n=buttons.length,k=buttons.indexOf(document.activeElement);
-    const vertical=e.key==='ArrowUp'||e.key==='ArrowDown';
-    const step=vertical?getComputedStyle(panel).gridTemplateColumns.split(' ').length:1;
-    const next=e.key==='Home'?0:e.key==='End'?n-1:(k+(keys.indexOf(e.key)<2?-step:step)+n)%n;
-    e.preventDefault();focusAction(buttons[next]);
+    const here=document.activeElement,buttons=Array.from(actions()).filter(b=>!b.hidden);
+    const k=buttons.indexOf(here),columns=getComputedStyle(panel).gridTemplateColumns.split(' ').length;
+    const n=buttons.length,vertical=e.key==='ArrowUp'||e.key==='ArrowDown';
+    const sign=keys.indexOf(e.key)<2?-1:1;
+    e.preventDefault();
+    if(e.key==='Home')return focusAction(tabs.children[shelf]);
+    if(e.key==='End')return focusAction(buttons[n-1]);
+    if(k<0){
+      if(vertical)return focusAction(buttons[sign===1?0:n-1]);
+      chooseShelf((Number(here.dataset.shelf)+sign+shelves.length)%shelves.length);
+      return focusAction(tabs.children[shelf]);
+    }
+    const next=k+sign*(vertical?columns:1);
+    if(next<0||k===n-1&&sign>0)return focusAction(tabs.children[shelf]);
+    focusAction(buttons[Math.min(next,n-1)]);
   };
   document.addEventListener('pointerdown',e=>{
     if(!intro.contains(e.target))hide();
@@ -229,6 +365,7 @@ window.wireDaily=api=>{
     const offset=(canvas.getBoundingClientRect().left-stage.getBoundingClientRect().left)/stage.clientWidth;
     return m.pick(u-offset,v);
   }
+  function grab(u,v){return m.grab(hit(u,v))}
   function move(u,v){
     const zone=u<0||v<0||u>1||v>1?'':hit(u,v);
     if(zone!==hover){
@@ -239,10 +376,25 @@ window.wireDaily=api=>{
     }
   }
   const hints={
+    'bell':['左右拖动纸签，\n试试风向。','Drag the paper strip to catch the wind.'],
+    'paperTag':['拨一下，\n让风铃再摇一摇。','Flick the strip to swing the chime.'],
+    'curtain':['左右拖动流苏，\n看看窗外。','Drag the tassel to open the curtain.'],
+    'pane':['碰一下画好的图案。','Tap the finished drawing.'],
+    'palm':['轻轻碰一下掌心。','Touch her palm.'],
+    'bud':['碰一下花枝。','Brush the blossom.'],
+    'fan':['左右摇摇扇子，\n试试风。','Drag the fan to stir the air.'],
+    'loop':['点一下，再吹一串。','Tap for more bubbles.'],
+    'bow':['另一边也可以理一理。','Try the other ribbon.'],
+    'sun':['点一下太阳，\n看看窗外。','Tap the sun, then look outside.'],
+    'planet':['左右拖动，\n转一转星仪。','Drag across to spin the orrery.'],
+    'note':['点一下，\n圈出这个位置。','Tap to mark this spot.'],
+    'doze':['嘘…她睡着了。','Shh… she fell asleep.'],
+    'greet':['碰一下手心。','Tap her hand.'],
     'butterfly':['点一下它，\n看它飞去哪边。','Tap it to watch it fly.'],
     'pin':['点发夹，看看今天的穿搭。','Tap the clip for today’s look.'],
     'gem':['点一下吊坠，挑篇论文吧。','Tap the pendant for a paper.'],
     'paw-l':['碰一下小爪子。','Tap a paw.'],'paw-r':['碰一下小爪子。','Tap a paw.'],
+    'souvenir':['书页里藏着刚才的窗景。','A memory from the window.'],
     'page-l':['《量子输运》\n上一页','Quantum Transport · Back'],
     'page-r':['《量子输运》\n下一页','Quantum Transport · Next'],
     'filter':['看看咖啡粉鼓起来了吗？','Is the coffee blooming?']
@@ -257,7 +409,7 @@ window.wireDaily=api=>{
       }
     }
     if(!mode&&girl.outfit&&now>autoAt&&panel.hidden&&canAuto()){
-      const id=rotation[idx++%rotation.length];run(id,false);
+      run(next(),false);
     }
   }
   function tap(u,v){
@@ -278,7 +430,8 @@ window.wireDaily=api=>{
     }else if(z.startsWith('cheek-')){
       react('blush',u,v,'heart');
     }else if(z.startsWith('ribbon-')||z.startsWith('hair-')){
-      react('ribbon',u,v,'petal');
+      if(!mode&&!intro.hidden&&!api.isPaused())run('ribbon',true,side>0?1:0);
+      else react('ribbon',u,v,'petal');
     }else if(z==='crown'){
       react('happy',u,v,'heart');
     }else if(z==='face'){
@@ -289,11 +442,14 @@ window.wireDaily=api=>{
       else if(mode==='brew')say('你也来一杯吗？','Would you like a cup too?');
       else say(...words[lastHello++%words.length]);
     }else{
-      if(api.allowSky?.()&&!api.isPaused())api.playSky(u,v);
+      if(api.allowSky?.()&&!api.isPaused()){
+        if(!mode&&!intro.hidden&&v<.79)run('sky');
+        api.playSky(u,v);
+      }
       else react('breeze',u,v,'petal');
     }
   }
   touch.addEventListener('pointerleave',()=>move(-1,-1));
   window.addEventListener('blur',()=>move(-1,-1));
-  return {tick,move,tap,run,update,translate,hide,clear,skyLabel,say,resetPause(){temporarilyPlaying=false}};
+  return {tick,move,tap,grab,run,update,translate,hide,clear,skyLabel,say,resetPause(){temporarilyPlaying=false}};
 };

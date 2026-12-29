@@ -240,7 +240,92 @@
     return {volume,show,start,bend,ribbon,count:headings.length/2};
   }
 
+  // A clip straddles the top of the cloth cover. The small ornament is
+  // built only for a guest who has taken part in a window vignette.
+  function pageClip(S,volume){
+    const {T,pipe,joint,mesh,ball,gold,flat,pearl}=S;
+    const frame=joint(volume,'Bookmark from the window',-88,-153,-12);
+    pipe(frame,'Gilt clip',[[-4,38,-14],[-4,3,-14],[-3,-6,-10],[0,-7,1],[2,-4,8],[3,29,9],[11,32,10],[12,9,12]],2.06,gold,43,8);
+    const hinge=joint(frame,'Spring',0,-6,0);
+    pipe(hinge,'Stem',[[0,1,0],[-4,-17,0],[-5,-33,2]],2.12,gold,16,7);
+    ball(hinge,'Seed pearl',0,-5,1,5,5,5,pearl);
+    const cache=new Map();
+    function make(id){
+      const g=joint(hinge,'Keepsake '+id,-6,-37,3);
+      const enamel=(shape,tint)=>{
+        mesh(g,'Bevel',new T.ExtrudeGeometry(shape,{depth:2.2,bevelThickness:1.4,bevelSize:2,bevelSegments:2,curveSegments:8}),gold);
+        mesh(g,'Enamel',new T.ShapeGeometry(shape,12),flat(tint),0,0,3.9);
+      };
+      const s=new T.Shape();
+      if(id==='kitten'){
+        s.moveTo(-25,5);s.lineTo(-25,27);s.lineTo(-11,19);s.quadraticCurveTo(0,22,11,19);
+        s.lineTo(25,27);s.lineTo(25,5);s.bezierCurveTo(43,-35,-43,-35,-25,5);
+        enamel(s,0xffebda);
+        const brown=flat(0x583444);
+        for(const k of [-1,1]){
+          ball(g,'Bead eye',k*11,0,5,2.8,4,1.8,brown);
+          ball(g,'Blush',k*17,6,5,5,2.8,1,flat(0xf0908f));
+        }
+        ball(g,'Pink nose',0,4,5,3,2.2,1.4,brown);
+      }else if(id==='heart'){
+        s.moveTo(0,13);s.bezierCurveTo(-20,42,-56,9,0,-28);
+        s.bezierCurveTo(56,9,20,42,0,13);enamel(s,0xee637b);
+        ball(g,'Highlight',-15,-14,5,5,3,1,pearl);
+      }else if(id==='star'){
+        for(let j=0;j<8;j++){
+          const angle=j*PI/4,r=j%2?11:j%4?33:37;
+          s[j?'lineTo':'moveTo'](cos(angle)*r,sin(angle)*r);
+        }
+        s.closePath();enamel(s,0xffe48d);
+        ball(g,'Opal',0,0,6,7.8,7.8,5,flat(0xfffdf4));
+      }else if(id==='light'){
+        for(const k of [-1,1]){
+          ball(g,'Wing',k*13,-6,2,10,21,4,flat(0xfff8d5)).rotation.z=k*.64;
+        }
+        ball(g,'Bead',0,-7,3,7,10,6,gold);
+        ball(g,'Amber',0,10,5,12,15,9,flat(0xffca49));
+        ball(g,'Highlight',-3,8,13,4,6,3,pearl);
+      }else if(id==='maple'){
+        const pts=[[0,34],[7,18],[12,21],[10,6],[22,16],[23,9],[35,10],[26,0],[31,-4],[15,-13],[23,-19],[5,-16],[0,-25]];
+        s.moveTo(...pts[0]);
+        for(const [x,y] of pts.slice(1))s.lineTo(x,y);
+        for(let i=pts.length-2;i>0;i--)s.lineTo(-pts[i][0],pts[i][1]);
+        s.closePath();enamel(s,0xe65329);
+        for(let k=-1;k<=1;k++)pipe(g,'Vein',[[0,19,5],[k*5,8,5],[k*22,k?-5:-26,5]],1,gold,12,5);
+      }else{
+        const lavender=id==='violet';
+        for(let i=0;i<5;i++){
+          const petal=SakuraMoves.leaf(S,g,lavender?0x715ada:0xdb2b62,lavender?0xeee1ff:0xffebf5,34,15,5,true);
+          petal.rotation.z=i*PI*.4;petal.rotation.x=-.12;
+        }
+        ball(g,'Pollen',0,0,6,7.6,7.6,6.3,gold);
+      }
+      return g;
+    }
+    const light=SakuraMoves.halo(S,hinge,0xffdd84,121);
+    S.set(light,-6,-37,4);
+    let selected='';
+    function place(a,mark,pitch){
+      const id=S.keepsake;
+      frame.visible=!!id;
+      if(!id)return;
+      if(id!==selected){
+        if(selected)cache.get(selected).visible=false;
+        if(!cache.has(id))cache.set(id,make(id));
+        cache.get(id).visible=true;selected=id;
+      }
+      const dt=SakuraMoves.elapsed(a,'brush'),ring=sin(dt*15)*exp(-dt*1.67);
+      hinge.rotation.set(-pitch*.91+.03*sin(a.t*1.9),.12,.18+.063*sin(a.t*1.46)+.47*ring+.12*a.state.lift);
+      const glow=S.windowed(dt,0,.3,.69,1.86);
+      light.material.opacity=(id==='light'?.56+.27*sin(4.21*a.t):.07)+.33*glow;
+      const tip=[-6,-37,5];
+      mark('souvenir',hinge,...tip,68,63);
+      S.response.keepsake={id,p:SakuraMoves.position(S,S.local(hinge,...tip)),flash:dt};
+    }
+    return place;
+  }
   function reading(S,parent,hands){
+    let clip;
     const {set,rotate,local,smooth,windowed,mix}=S;
     const {volume,show,start,bend,ribbon,count}=bindBook(S,parent);
     // Read from her left to her right (reversed from the visitor's side).
@@ -285,13 +370,17 @@
       const fixation=mix(S.track(phase,lines),-.18+direction*(f-.5)*1.06,m.reach);
       const settle=windowed(t,1,2.91,9.24,11.26),follow=across*(1-m.lift);
       const glance=S.blink(phase,2.23,1.06)*(1-m.reach);
-      return {down:.99,focus:.952+.04*follow,gazeY:.87+.113*follow-.086*inspect,
-        look:-.49-.26*follow+.095*m.lift,gazeX:fixation,
-        lean:.098+.036*inspect+.009*settle+.003*cos(1.31*t),neck:.219+.019*inspect+.019*follow-.021*m.lift,
+      // Her eyes rest on the clip, follow the light, then find the line again.
+      const dtPin=SakuraMoves.elapsed(a,'brush');
+      const glancePin=windowed(dtPin,.06,.32,1.89,2.62)*(1-m.reach);
+      const liftPin=windowed(dtPin,.42,1.25,1.68,2.37)*(1-m.reach);
+      return {down:.99-.54*liftPin,focus:.952+.04*follow-.41*liftPin,gazeY:.87+.113*follow-.086*inspect-.72*liftPin,
+        look:-.49-.26*follow+.095*m.lift-.1*glancePin,gazeX:mix(fixation,-.53-.29*liftPin,glancePin),
+        lean:.098+.036*inspect+.009*settle+.003*cos(1.31*t),neck:.219+.019*inspect+.019*follow-.021*m.lift-.064*liftPin,
         tilt:-.108+.017*settle+.042*inspect+.016*m.lift,torso:-.075+.011*inspect,spine:.027+.007*settle,shift:-24-11*settle,
         blink:max(glance,S.blink(dt,1.32,.98),S.blink(phase,6.71,.93)*(1-m.reach)),
         brow:-.11-.32*inspect+.09*m.reach+.45*recognize,narrow:.44*inspect,
-        smile:.009+.27*recognize,asym:.46*recognize-.15*inspect,purse:.22*inspect};
+        smile:.009+.27*recognize+.42*glancePin,asym:.46*recognize-.15*inspect,purse:.22*inspect};
     }
     function place(a,mark){
       const {state:m,w:held,t}=a;
@@ -332,9 +421,20 @@
       };
       hand(-1,sit);hand(1,support);
 
+      if(S.keepsake||clip){
+        clip??=pageClip(S,volume);
+        clip(a,mark,px);
+      }
       mark('page-l',volume,-111,0,-23,128,141);mark('page-r',volume,112,0,-23,130,146);
     }
     function tap(a,z){
+      if(z==='souvenir'&&S.keepsake){
+        if(SakuraMoves.pulse(a,'brush',2.45,4.6)){
+          a.state.nextAt=max(a.state.nextAt,a.t+3.5);
+          SakuraMoves.note(a,'memory',{item:S.keepsake});
+        }
+        return true;
+      }
       if(z!=='page-l'&&z!=='page-r')return false;
       if(a.state.at!=null)a.state.queued=z==='page-l';
       else turn(a,z==='page-l');

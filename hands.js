@@ -151,6 +151,15 @@ window.makeHands=S=>{
   // Each row controls abduction, proximal flexion, PIP, DIP, then a small
   // amount of roll. PIP and DIP are relative to the preceding phalanx.
   const grips={
+    // Lightly splayed palm, an upward-facing cup, a relaxed pointing finger,
+    // and a slender stalk grip. The mirrored hands share the same hinges.
+    hello:  [[-.197,-.05,.118,.08,.054],[-.057,-.062,.12,.09,.03],[.079,.006,.141,.123,-.025],[.24,.104,.22,.124,-.066]],
+    ease:   [[-.127,.013,.263,.116,.12],[-.062,.067,.233,.148,.05],[.014,.108,.276,.152,-.063],[.062,.146,.32,.207,-.08]],
+    bowl:   [[-.124,.254,.27,.165,.09],[-.079,.21,.34,.16,.06],[-.012,.241,.34,.248,-.05],[.077,.292,.415,.28,-.07]],
+    reach:  [[-.124,-.115,.124,.115,.082],[-.02,.264,.801,.431,.024],[.044,.437,1.048,.52,-.039],[.066,.595,1.12,.58,-.124]],
+    trace:  [[-.16,-.158,.182,.131,.12],[-.082,.211,.68,.42,.046],[-.03,.34,.93,.49,-.034],[.03,.43,.99,.52,-.116]],
+    stem:   [[-.133,.278,1.145,.68,.102],[-.038,.382,1.27,.79,.049],[.024,.47,1.19,.786,-.058],[.093,.47,1.05,.66,-.15]],
+    pencil: [[-.082,.245,.665,.528,.18],[-.095,.401,1.04,.608,.109],[-.027,.53,1.16,.882,-.013],[.013,.55,1.165,.906,-.164]],
     margin: [[-0.1121,-0.0546,0.2953,0.1402,0.14],[-0.0856,0.0226,0.2556,0.1291,0.055],[-0.0455,0.0581,0.2535,0.1822,-0.03],[-0.1602,0.0013,0.2067,0.1819,-0.14]],
     binding:[[-0.0973,0.0406,0.264,0.1205,0.19],[-0.0742,0.1082,0.2781,0.12,0.07],[-0.0472,0.1056,0.3923,0.2194,-0.04],[-0.2052,0.0419,0.4501,0.34,-0.27]],
     turn:   [[-.19,-.07,.29,.31,.14],[-.044,.32,.76,.43,.12],[.03,.57,1,.56,-.05],[.08,.65,.97,.62,-.16]],
@@ -168,6 +177,13 @@ window.makeHands=S=>{
   // A relaxed radial deviation instead of the same sharp crook for every prop.
   // Last three values give the long axis of the wrist at its seam.
   const frames={
+    hello:[-139,1,-13, .989,-.019,.11],
+    ease:[-139,15,-19, .946,-.175,.21],
+    bowl:[-143,17,-26, .917,-.207,.34],
+    reach:[-143,21,-18, .921,-.26,.216],
+    trace:[-143,21,-18, .921,-.26,.216],
+    stem:[-141,44,-24, .76,-.52,.31],
+    pencil:[-135,45,-42, .75,-.536,.43],
     margin: [-143,48,-43,  .63,-.61,.61],
     binding:[-143,29,-34,  .83,-.48,.41],
     turn:   [-141,48,-43,  .68,-.56,.51],
@@ -385,7 +401,7 @@ window.makeHands=S=>{
         [...at(.46,.306,.234),.29,.22,.45]
       ];
       // The pads narrow gently past the first joint of an open hand.
-      const open=shape==='scratch'||shape==='hold';
+      const open=['scratch','hold','hello','ease','bowl','reach','trace','pencil','stem'].includes(shape);
       if(open){
         for(let i=2;i<route.length;i++){
           const r=mix(1,.838,smooth(1,6,i));
@@ -398,6 +414,13 @@ window.makeHands=S=>{
     // Its heel is embedded in the thenar pad. All shapes have the same root,
     // including between a grasp and a moving finger during a page turn.
     const routes={
+      hello:[[-101,-3,-24],[-95,-34,-31],[-89,-58,-25],[-74,-83,-23],[-53,-102,-20],[-39,-109,-18]],
+      ease:[[-92,-3,-34],[-85,-28,-43],[-75,-52,-48],[-52,-67,-44],[-26,-76,-36],[-12,-79,-34]],
+      bowl:[[-92,-4,-37],[-80,-28,-56],[-66,-50,-67],[-43,-66,-73],[-18,-75,-71],[-4,-77,-68]],
+      reach:[[-94,-5,-38],[-79,-25,-59],[-61,-37,-71],[-38,-48,-74],[-17,-51,-65],[-5,-51,-60]],
+      trace:[[-94,-5,-38],[-79,-25,-59],[-61,-37,-71],[-38,-48,-74],[-17,-51,-65],[-5,-51,-60]],
+      stem:[[-97,0,-33],[-80,-24,-53],[-60,-41,-62],[-35,-48,-63],[-12,-49,-63],[5,-47,-58]],
+      pencil:[[-95,-1,-35],[-82,-21,-58],[-63,-37,-72],[-32,-45,-78],[-4,-47,-75],[12,-46,-69]],
       margin:[[-91,-7,-46],[-80,-27,-73],[-61,-41,-83],[-31,-49,-86],[0,-47,-83],[17,-44,-77]],
       binding:[[-98,-2,-51],[-89,-24,-69],[-77,-41,-76],[-46,-55,-76],[-16,-64,-68],[5,-65,-63]],
       turn:[[-86,-5,-52],[-62,-29,-59],[-42,-42,-60],[-15,-51,-57],[10,-52,-51],[19,-51,-46]],
@@ -454,7 +477,7 @@ window.makeHands=S=>{
     const flex=sweep(mount,'Elbow crease',20,skin);
     region(flex.geometry,-1);
     const georgette=mat(0xedd5bb,.65,.07);
-    function upperArm(A,E,bare,strength){
+    function upperArm(A,E,bare,strength,thick=false,seated=false){
       const openings=patterns[readOutfit()]?.opening;
       const lift=openings?smooth(.03,.46,strength):1-smooth(1140,1230,-E.y);
       flex.visible=bare&&lift>0;
@@ -462,10 +485,10 @@ window.makeHands=S=>{
       const g=flex.geometry,p=g.attributes.position;
       const sleeve=(patterns[readOutfit()]||patterns.knit).sleeves[+(side>0)];
       const draped=patterns[readOutfit()]?.elbow;
-      flex.material=draped?georgette:skin;
+      flex.material=thick?sleeveMat:draped?georgette:skin;
       if(draped)georgette.color.set(draped);
-      const origin=openings?.[+(side>0)]||900;
-      const inset=P(...local(S.frame,sleeve[1],origin-48,30));
+      const origin=openings?.[+(side>0)]||(seated?(draped?1028:988):900);
+      const inset=P(...local(S.frame,sleeve[1],origin-48,thick?-8:30));
       const elbow=E.clone().lerp(A,.021);
       const d=elbow.clone().sub(inset).normalize();
       ox.copy(d).cross(P(0,0,1)).normalize();oy.copy(ox).cross(d).normalize();
@@ -475,10 +498,10 @@ window.makeHands=S=>{
         basePoint.x-=10*sin(PI*t);
         basePoint.z-=55*sin(PI*t);
         basePoint.addScaledVector(d,54*sin(angle));
-        const r=cos(angle)*(draped?72+14*sin(PI*t)-12*t:67-8*t)*lift*smooth(0,.29,t);
+        const r=cos(angle)*(thick?98-22*t:draped?72+14*sin(PI*t)-12*t:67-8*t)*lift*smooth(0,.29,t);
         for(let i=0;i<=span;i++){
           const [c,s]=radial[i];
-          const fold=draped?1+.035*sin(t*10+c*3)*sin(11*PI*i/span)+.042*cos(t*18+s*5):1;
+          const fold=thick||draped&&seated?1+.073*sin(11*t+c*3)*sin(12*PI*i/span)+.041*cos(t*21+s*5)+.025*sin(6*c+29*s+9*t):1;
           vec.copy(basePoint).addScaledVector(ox,r*c*fold).addScaledVector(oy,r*s*fold);
           p.setXYZ(j*(span+1)+i,vec.x,vec.y,vec.z);
         }
@@ -486,10 +509,31 @@ window.makeHands=S=>{
       p.needsUpdate=true;g.computeVertexNormals();seam(g);
     }
 
+    // The book sits on a shallow incline above the desk. At the page edge
+    // the knit compresses on contact, without an abrupt step or a gap at the wrist.
+    const intoBook=new T.Matrix4(),paperNormal=P(),sample=P();
+    let pageContact=false;
+    function pressPage(vertex){
+      if(!pageContact)return;
+      sample.copy(vertex).applyMatrix4(intoBook);
+      const edge=max(0,abs(sample.x)-365,abs(sample.z)-226);
+      if(edge>59)return;
+      const height=2+9*sin(min(1,abs(sample.x)/365)*PI);
+      const depth=height+1.1-sample.y;
+      if(depth<=-7)return;
+      const lift=depth>=7?depth:(depth+7)*(depth+7)/28;
+      vertex.addScaledVector(paperNormal,lift*(1-smooth(0,59,edge)));
+    }
     // Parallel-transport the forearm axes, starting with the wrist ring
     // shared with the blended hand even during fast changes of grip.
-    function alignArm(fit,scale,long,style,curl){
+    function alignArm(fit,scale,long,style,curl,rest){
       cross.copy(table.matrixWorld).invert().multiply(mirror.matrixWorld);
+      pageContact=!!rest?.book;
+      if(pageContact){
+        rest.book.updateWorldMatrix(true,false);
+        intoBook.copy(rest.book.matrixWorld).invert().multiply(table.matrixWorld);
+        paperNormal.set(0,1,0).transformDirection(rest.book.matrixWorld);
+      }
       const B=carpal.position,E=hinge.position,A=shoulder.position;
       B.copy(fit.wrist).applyMatrix4(cross);
       const toward=fit.tangent.clone().negate().transformDirection(cross);
@@ -512,7 +556,8 @@ window.makeHands=S=>{
       const lift=1-smooth(616,851,-B.y);
       // Carry the toy with open elbows. Bring the active elbow closer to
       // the torso as the fingers rise, without changing either bone length.
-      const opening=style==='kettle'?82:style==='cup'?58+92*lift:style==='cradle'?79:style==='pad'?43:
+      const opening=style==='hello'?79:style==='ease'?72:style==='bowl'?109:
+        style==='trace'||style==='reach'?62:style==='stem'?70:style==='pencil'?162:style==='kettle'?82:style==='cup'?58+92*lift:style==='cradle'?79:style==='pad'?43:
         style==='hold'?mix(184,43,curl):18;
       const travel=clamp((B.x-A.x)*.17,-48,48);
       const aim=P(...local(S.frame,rig[+right][2]+travel+side*opening,1212,251));
@@ -521,6 +566,19 @@ window.makeHands=S=>{
       const lateral=reach.clone().cross(tangentPlane).normalize();
       const alongSide=clamp((aim.x-mid.x)/max(.01,lateral.x),-.87*r,.87*r);
       E.copy(mid).addScaledVector(lateral,alongSide).addScaledVector(tangentPlane,sqrt(max(0,r*r-alongSide*alongSide)));
+      // For a hand on a desk, choose the outward solution on the same
+      // elbow circle, above the inclined plane by a full sleeve radius.
+      if(rest){
+        const {origin,angle}=rest;
+        const up=new T.Vector3(0,cos(angle),sin(angle));
+        const tangent=up.clone().addScaledVector(reach,-up.dot(reach));
+        const sk=max(.001,tangent.length());tangent.divideScalar(sk);
+        const axis=reach.clone().cross(tangent);
+        const gap=(long?131:107)+(rest.clearance||0);
+        const height=clamp((gap-mid.clone().sub(P(...origin)).dot(up))/sk,-r*.98,r*.98);
+        const sideDistance=side*Math.sign(axis.x||1)*sqrt(max(0,r*r-height*height));
+        E.copy(mid).addScaledVector(tangent,height).addScaledVector(axis,sideDistance);
+      }
       const lifted=1-smooth(1136,1342,-B.y);
       const elbowLocal=P(...local(hinge,0,0,0,S.frame));
       S.dressArm(side,elbowLocal,lifted);
@@ -531,7 +589,7 @@ window.makeHands=S=>{
       }
       armShape.visible=long;cuff.visible=true;
 
-      upperArm(A,E,!long&&(!patterns[readOutfit()]?.drape||style==='cup'),lifted);
+      upperArm(A,E,!!rest||!long&&(!patterns[readOutfit()]?.drape||['cup','hello','ease','bowl','reach','trace','stem','pencil'].includes(style)),lifted,!!rest&&long,!!rest);
       const dir=E.clone().sub(B).normalize();
       const len=B.distanceTo(E);
       const tangent=min(len*.183,89);
@@ -565,6 +623,7 @@ window.makeHands=S=>{
           const [c,s]=radial[i];
           vec.copy(basePoint).addScaledVector(ox,r*c).addScaledVector(oy,h*s);
           if(!j)vec.fromBufferAttribute(position,side<0?(96-i)%64:i%64).applyMatrix4(cross);
+          if(j&&pageContact)pressPage(vec);
           vertices.setXYZ(j*(span+1)+i,vec.x,vec.y,vec.z);
         }
       }
@@ -662,6 +721,7 @@ window.makeHands=S=>{
           const puff=wool.value===4?11*sin(PI*t)**2:wool.value===3?-6*smooth(.08,.38,t):0;
           const r=cos(arc)*(43+puff+33*smooth(.064,.275,t)+10*t+smooth(.083,.28,t)*(4.1*striation+wrinkle)+6.5*gathered);
           vec.copy(basePoint).addScaledVector(ox,r*c).addScaledVector(oy,r*s*.965);
+          if(pageContact)pressPage(vec);
           p.setXYZ(j*(span+1)+i,vec.x,vec.y,vec.z);
         }
       }
@@ -778,7 +838,7 @@ window.makeHands=S=>{
       styles[pose].hand.visible=true;
       which=pose;
     }
-    function place({pose='hold',at,rot=[0,0,0],scale=.94,bend=0,stroke=null,touch=false,to=null,curl=0,basis=null,press=0,pinch=null,plane=null}){
+    function place({pose='hold',at,rot=[0,0,0],scale=.94,bend=0,stroke=null,touch=false,to=null,curl=0,basis=null,press=0,pinch=null,plane=null,rest=null}){
       mount.visible=true;select(pose);
       const current=readOutfit()||'knit';
       const [base,accent,type]=(patterns[current]||patterns.knit).cuffs,long=type!=='lace';
@@ -835,7 +895,7 @@ window.makeHands=S=>{
         const target=describe(to);
         for(const k of ['tangent','up','wrist'])fit[k].lerp(target[k],curl);
       }
-      alignArm(fit,scale,long,pose,curl);
+      alignArm(fit,scale,long,pose,curl,rest);
       return tips;
     }
     return {place,hide:()=>{mount.visible=false;S.dressArm(side,P(),0)},where:()=>local(palm),guide:()=>styles[which]?.specs.slice(0,4).map(o=>local(o.pivot,...o.tip)),mount};

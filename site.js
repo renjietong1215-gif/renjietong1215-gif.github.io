@@ -127,6 +127,13 @@
   };
   const bg=$('scenery');
   let view=bg.dataset.scene||'window',pendingView='',change=0;
+  // The first landscape is painted by CSS before the model is ready.
+  // Wait for that same cached image so a shared window activity doesn't
+  // finish on a blank backdrop over a slow connection.
+  let windowReady=false;
+  const firstScene=new Image();
+  firstScene.src='assets/'+view+'.webp';
+  firstScene.decode().then(()=>{windowReady=true},()=>{windowReady=true});
   function setView(plan){
     const {scene,phase}=plan;
     stage.dataset.phase=phase;
@@ -142,7 +149,7 @@
     next.src='assets/'+scene+'.webp';
     next.decode().then(()=>{
       if(key!==change)return;
-      pendingView='';view=scene;
+      pendingView='';view=scene;windowReady=true;
       bg.replaceChildren();
       if(!paused&&look.motion&&!reduce.matches&&bg.style.backgroundImage&&bg.animate){
         const old=document.createElement('span');
@@ -153,6 +160,7 @@
       }
       bg.style.backgroundImage='url("'+next.src+'")';
       bg.dataset.scene=stage.dataset.scene=view;
+      girl?.moments?.surroundings(view,look.petals,wardrobe.current?.wind);
       daily?.skyLabel();
       dirty=true;start();
     }).catch(()=>{if(key===change)pendingView=''});
@@ -223,6 +231,7 @@
     if(girl){
       girl.wear(selection.id,selection.image,selection.look);
       girl.breeze(selection.current?.wind_speed_10m);
+      girl.moments?.surroundings(view,look.petals,selection.wind);
     }
     if(staticMode)drawFallback();else canvas.style.backgroundImage='';
     if(!selection.refined)hideLook();
@@ -232,6 +241,7 @@
     look={...next};
     const ready=wardrobe.select(look.outfit,look.scene,simulation);
     if(girl)girl.ready=ready;
+    girl?.moments?.surroundings(view,look.petals,wardrobe.current?.wind);
     girl?.colorHair(look.hair);daily?.update(look.motion&&!staticMode);setPaused();dirty=true;start();
   }
   // Only respond to the same-origin local owner preview, never to arbitrary embeds.
@@ -304,7 +314,7 @@
         girl.pose(look.motion?clock:0);girl.render();
       }
     }
-    if(!paused||dirty)weather.draw(clock,view,look.petals&&!paused,wardrobe?.current);
+    if(!paused||dirty)weather.draw(clock,view,look.petals&&!paused,wardrobe?.current,girl?.moments?.response);
     dirty=false;
     if(paused||(!look.motion&&!look.petals)){running=false;return}
     requestAnimationFrame(frame);
@@ -370,7 +380,12 @@
     if(press&&press.id===e.pointerId){
       const dx=e.clientX-press.x,dy=e.clientY-press.y;
       if(Math.hypot(dx,dy)>6)press.dragged=true;
-      if(!look.motion||!press.dragged||press.tracing)return;
+      if(!look.motion||!press.dragged)return;
+      if(press.grip){
+        if(!paused)press.grip(dx/stage.clientHeight,dy/stage.clientHeight,false);
+        return;
+      }
+      if(press.tracing)return;
       // Resist at the edges. Reversing a long drag immediately moves the pose back.
       press.travel=clamp(press.travel+(e.clientX-press.last)/stage.clientHeight*1.42,-1.01,1.01);
       press.last=e.clientX;
@@ -386,10 +401,12 @@
     const held=girl?.state.turn||0;
     const [u,v]=where(e);
     const tracing=!paused&&weather?.tracing(clock)&&(u<.33||u>.75||v<.14);
-    press={tracing,id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,travel:.56*Math.atanh(clamp(held/.56,-.944,.944))};
+    const grip=!paused&&look.motion&&!staticMode?daily?.grab(u,v):null;
+    press={grip,tracing,id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,travel:.56*Math.atanh(clamp(held/.56,-.944,.944))};
     turn=held;daily?.move(-1,-1);touch.setPointerCapture(e.pointerId);
   };
   function relax(){
+    if(press?.dragged&&press.grip)press.grip(0,0,true);
     press=null;releaseAt=0;quietAt=0;x=0;y=0;
     if(paused||!look.motion)turn=0;
     dirty=true;start();
@@ -405,7 +422,10 @@
   window.addEventListener('blur',relax);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)relax()});
   touch.onclick=e=>{if(e.detail===0){
-    const target=girl?.moments?.targets.find(o=>o.name==='take'||o.name==='game'||o.name==='cat'||o.name==='face');
+    const list=girl?.moments?.targets||[];
+    const target=list.find(o=>o.name==='take'||o.name==='game'||o.name==='cat')||
+      list.find(o=>['greet','doze','bow','palm','pane','souvenir','bell','curtain','fan','bud','note','sun','loop'].includes(o.name)||o.name.startsWith('soap'))||
+      list.find(o=>o.name==='face');
     if(target){
       const offset=(canvas.getBoundingClientRect().left-stage.getBoundingClientRect().left)/stage.clientWidth;
       tap(target.u+offset,target.v);
@@ -422,27 +442,18 @@
   if(girl?.moments){
     daily=wireDaily({girl,stage,canvas,touch,t,$,react,recommend,showLook,time:()=>clock,
       skyType:()=>SakuraSeasons.scenes[view][2],allowSky:()=>look.petals,
+      wind:()=>wardrobe?.current?.wind,temperature:()=>wardrobe?.current?.current?.temperature_2m,
+      enableTrace:()=>weather.beginTrace(clock,view),
       playSky:(u,v)=>{
-        if(paused){daily.say('先按播放，\n窗外就会动啦。','Press play to animate the view.');return}
-        const type=weather.play(u,v,clock,view);
-        if(girl){girl.state.side=(u??.87)<.52?-1:1}
-        react('breeze',u??.87,v??.34,'quiet');
-        if(u!=null)return;
-        const note={
-          rain:['在窗边划一划，\n画点小水花。','Trace raindrops along the window.'],
-          stars:['在夜空划一划，\n把星星连起来。','Trace a constellation in the sky.'],
-          lamps:['它们在跟着你呢。','The fireflies are following you.'],
-          sunset:['你也接住了\n一点晚霞。','You caught a ray of sunset.'],
-          mist:['雾里也有光。','A little light in the mist.'],
-          dust:['慢慢挪动鼠标，\n光就跟过来了。','Move gently to gather the light.']
-        }[type]||['划过花瓣，\n让它们飞起来。','Brush past the petals to stir them.'];
-        daily.say(...note,3250);
+        if(paused||!look.petals)return;
+        weather.play(u,v,clock,view);girl.state.side=u<.52?-1:1;
+        react('breeze',u,v,'quiet');
       },
       quiet:()=>{greeting.hidden=true;hideLook()},
       isPaused:()=>paused,
       resume:()=>{const wasPaused=paused;paused=false;setPaused();dirty=true;start();return wasPaused},
       restore:(stop=true)=>{if(stop)paused=true;setPaused();dirty=true;start()},
-      canAuto:()=>window.top===window&&mostlyInView&&look.motion&&look.daily!==false&&!reduce.matches&&!press&&
+      canAuto:()=>window.top===window&&windowReady&&!pendingView&&mostlyInView&&look.motion&&look.daily!==false&&!reduce.matches&&!press&&
         greeting.hidden&&card.hidden&&suggest.hidden&&!document.querySelector('dialog[open]')&&currentSection()==='home'
     });
   }

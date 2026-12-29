@@ -213,23 +213,48 @@ footer a{gap:6px}
   #stage:is([data-active=read],[data-active=game],[data-active=cat],[data-active=brew]) #discover span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
   #stage:is([data-active=read],[data-active=game],[data-active=cat],[data-active=brew]) #discover svg{width:18px;height:18px}
 }
-/* The narrow desktop stage is only 422px high. Keep all nine activities
-   within the portrait and let the menu scroll on short landscape screens. */
+/* Three groups keep the window unobstructed. Each has six choices and
+   the same exit row. Small screens use the area below the face. */
+#pastimes{min-width:163px;padding:6px 7px}
+#shelves{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);align-items:center;background:#eee9efbd;border-radius:13px;padding:3px;gap:1px;margin-bottom:3px}
+#shelves button{justify-content:center;font-size:.75rem;letter-spacing:.02em;border-radius:10px;min-width:0;min-height:31px;padding:4px 6px;line-height:1.18;color:#625769}
+#shelves button[aria-pressed=true],#shelves button:hover{color:#91375a;background:#fffefd;box-shadow:0 2px 7px #6648601c}
+#pastimes [data-daily=rest]{grid-column:1/-1;border-top:1px solid #eee1e1;border-radius:0 0 12px 12px}
+#pastimes [data-daily=rest][aria-pressed=true]{background:transparent;color:#576684}
+#pastimes [data-daily] svg{width:17px;height:17px}
+#pastimes [data-daily]{min-height:40px;padding:7px 12px;gap:10px}
+#stage:is([data-active=write],[data-active=orrery],[data-active=flower]) #discover{width:39px;height:39px;padding:0}
+#stage:is([data-active=write],[data-active=orrery],[data-active=flower]) #discover span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
 @media(min-width:801px) and (max-width:1230px){
-  #pastimes{padding:5px;max-height:min(334px,calc(90vh - 72px))}
-  #pastimes button{min-height:34px;padding-block:5px}
+  #pastimes{padding:5px;min-width:142px;max-height:min(329px,calc(87vh - 72px))}
+  #pastimes [data-daily]{min-height:36px;padding:5px 10px}
+  #shelves button{font-size:.71rem;padding:4px 5px}
 }
-/* Anchor the three rows below the chin on mobile. */
 @media(max-width:800px){
-  #pastimes{left:auto;max-height:calc(clamp(300px,74vw,460px) - 70px);top:calc(clamp(300px,74vw,460px) * .94 - 151px);right:-1.1vw;width:93.2vw;max-width:93.2vw;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px;gap:2px 1px}
-  #pastimes button{min-width:0;min-height:40px;justify-content:center;font-size:.75rem;padding:5px 3px;gap:4px;white-space:normal;line-height:1.15}
-  #pastimes [data-daily="rest"]{grid-column:auto;border-top:0;border-radius:13px}
+  #pastimes{left:auto;max-height:calc(clamp(300px,74vw,460px) - 70px);top:calc(clamp(300px,74vw,460px) * .94 - 174px);right:-1.1vw;width:93.2vw;max-width:93.2vw;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px;gap:2px 1px}
+  #pastimes [data-daily]{min-width:0;min-height:39px;justify-content:center;font-size:.77rem;padding:4px 3px;gap:5px;white-space:normal;line-height:1.15}
+  #pastimes [data-daily=rest]{min-height:32px}
+  #shelves{margin:0}
+  #shelves button{min-height:32px;font-size:.78rem}
   #interlude:has(#daily[aria-expanded=true])~.tools:not(.sky-control){visibility:hidden}
-  html[lang="en"] #pastimes button{font-size:.72rem}
+  html[lang="en"] #pastimes [data-daily]{font-size:.72rem}
 }
 @media(min-width:460px) and (max-width:800px){
-  #pastimes button,html[lang="en"] #pastimes button{font-size:.84rem}
+  #shelves button,#pastimes [data-daily],html[lang="en"] #pastimes [data-daily]{font-size:.84rem}
 }
-@media(max-width:359px){
+@media(max-width:371px){
   html[lang="en"] #pastimes svg{display:none}
+}
+#stage #touch:is([data-hover=bell],[data-hover=paperTag],[data-hover=curtain],[data-hover=voile],[data-hover=fan],[data-hover=sun],[data-hover=planet],[data-hover=crank],[data-hover=dial]):not(:active){cursor:grab}
+@media(max-width:1200px){
+  #stage[data-active=flower] .tools:not(.sky-control){right:auto;justify-content:flex-start;gap:9px}
+}
+@media(max-width:800px){
+  #stage[data-active=write]:after{background:linear-gradient(0deg,#fff,transparent 4%,transparent 92%,white 99%)}
+}
+@media(max-width:410px){
+  #pastimes{top:calc(clamp(300px,74vw,460px) * .94 - 161px);padding:5px}
+  #pastimes [data-daily]{min-height:36px}
+  #pastimes [data-daily=rest]{min-height:30px}
+  #shelves button{min-height:29px}
 }

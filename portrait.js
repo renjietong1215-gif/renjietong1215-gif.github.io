@@ -19,7 +19,7 @@ window.makePortrait=function(canvas,initialHair){
   const texture=new T.CanvasTexture(atlas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
   let outfit=null,wind=0,atlasSize=0;
   const gusset={value:new T.Vector4()};
-  const dye={value:new T.Color(initialHair)},cheeks={value:0},breathLip={value:new T.Vector2()};
+  const dye={value:new T.Color(initialHair)},cheeks={value:0},breathLip={value:new T.Vector3()};
 
   const paintMat=new T.MeshBasicMaterial({map:texture,side:T.DoubleSide,alphaTest:.22});
   const lidMat=paintMat.clone();
@@ -35,7 +35,7 @@ window.makePortrait=function(canvas,initialHair){
   hairMat.onBeforeCompile=shader=>{
     shader.uniforms.lips=breathLip;
     shader.uniforms.roseBlush=cheeks;shader.uniforms.armSpace=gusset;shader.uniforms.dye=dye;shader.uniforms.hairPaint={value:paintMask};
-    shader.fragmentShader='uniform vec2 lips; uniform sampler2D hairPaint; uniform vec4 armSpace; uniform vec3 dye; uniform float roseBlush;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+    shader.fragmentShader='uniform vec3 lips; uniform sampler2D hairPaint; uniform vec4 armSpace; uniform vec3 dye; uniform float roseBlush;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
       vec3 rgb=diffuseColor.rgb;
       float l=dot(rgb,vec3(.30,.55,.15));
@@ -81,9 +81,14 @@ window.makePortrait=function(canvas,initialHair){
       if(lips.x>.007&&pt.x>650.&&pt.x<742.&&pt.y>431.&&pt.y<480.){
         float x=pt.x-695.;
         float y=pt.y-(455.2-.197*x-.00552*x*x);
-        float width=mix(20.,34.,lips.y)*(.66+.34*sqrt(lips.x));
+        float width=mix(mix(20.,34.,lips.y)*(.66+.34*sqrt(lips.x)),13.5,lips.z);
+        if(lips.z>.001){
+          float fade=smoothstep(9.,24.,abs(x))*(1.-smoothstep(38.,46.,abs(x)))*(1.-smoothstep(3.,8.,abs(y)));
+          vec3 relaxed=mix(texture2D(map,vMapUv+vec2(0.,.007)).rgb,texture2D(map,vMapUv-vec2(0.,.008)).rgb,.45);
+          diffuseColor.rgb=mix(diffuseColor.rgb,relaxed,lips.z*fade);
+        }
         float arc=max(0.,1.-x*x/(width*width));
-        float gap=lips.x*pow(arc,.81)*14.;
+        float gap=lips.x*pow(arc,.81)*(14.+9.*lips.z);
         float q=y+.31*gap;
         float inner=q/max(gap,.1);
         float aa=max(.81,.57*fwidth(y));
@@ -830,7 +835,7 @@ window.makePortrait=function(canvas,initialHair){
     // Hold the shoulders still between weight changes. The slower part of
     // each breath is the release; the head doesn't rise on the same beat.
     const phase=1.465*t+.46*sin(.59*t)+.23*sin(.28*t);
-    const breath=.79*sin(phase)+.128*sin(2*phase)+.11*sin(.872*t);
+    const breath=(act.inhale||0)+.79*sin(phase)+.128*sin(2*phase)+.11*sin(.872*t);
     const sway=drift(t*.346+1.28);
     const smile=clamp(.066+.035*drift(t*.689)+.24*idle.smile*free+
       .23*welcome+(.84*happy+.72*wink+.48*nod+.63*blush+.43*ripple+.6*joy)*(1-.36*engage)+(act.smile||0));
@@ -839,14 +844,14 @@ window.makePortrait=function(canvas,initialHair){
     facePose[0]=smile;
     facePose[1]=.03+.056*breath+idle.brow*free+.28*welcome+r.raise+.32*wink+.19*happy+(act.brow||0);
     facePose[2]=caught;facePose[4]=downcast;
-    facePose[3]=clamp(downcast*clamp(1.39-1.94*smile)+.09*(act.close||0)+.14*desk);
+    facePose[3]=clamp(.81*(act.purse||0)*(act.observing||0)+downcast*clamp(1.39-1.94*smile)+.09*(act.close||0)+.14*desk);
     facePose[5]=clamp(r.asym+(act.asym||0)+.37*free*idle.tilt+.09*drift(t*.73+2.11),-1,1);
     facePose[6]=clamp((act.purse||0)+.29*downcast*(1-smile)+.31*abs(r.peek));
     // Little intake of breath, a quiet laugh, then a different release
     // as the cheeks settle. No repeating talk cycle.
     const halfLaugh=max(.74*r.grin,.62*wink,.54*blush,.29*r.nod)*(1-.48*engage);
     const part=clamp(max(.98*caught,halfLaugh,act.part||0));
-    breathLip.value.set(part,clamp(.31+1.27*smile-.78*caught));
+    breathLip.value.set(part,clamp(.31+1.27*smile-.78*caught),clamp((act.purse||0)*(act.observing||0)));
     facePose[7]=part;
     root.scale.setScalar(.002);
     const yaw=clamp(.156*turn+.004*sway+(act.torso||0)+.036*shift,-.094,.094);
@@ -854,7 +859,7 @@ window.makePortrait=function(canvas,initialHair){
     root.rotation.y=yaw;
     const lean=clamp((act.lean||0)+.019*desk,-.045,.255);
     waist.rotation.set(lean,0,clamp((act.spine||0)-.012*shift,-.065,.065));
-    axis.position.set(2.36*sway+8*shift+11*turn+(act.shift||0),3.58*breath-.91*happy,0);
+    axis.position.set(2.36*sway+8*shift+11*turn+(act.shift||0),3.58*breath-.91*happy-(act.sink||0),0);
     axis.rotation.z=.0032*sway-.004*x-.007*turn;
     joint.rotation.order='YXZ';
     joint.rotation.set(.005*sin(phase-.45)+.029*y+.048*clamp(r.bow,-.2,1)+.022*r.shy+(act.neck||0)+.079*desk,
@@ -874,7 +879,7 @@ window.makePortrait=function(canvas,initialHair){
       const blink=clamp(max(r.blink,(act.blink||0),idle.blink*unattended));
       const cheerful=clamp(max(r.grin*(1-.98*(act.waving||0)),r.close[i],act.squint||0,r.shy),0,1);
       const drop=clamp(.342*focus+.224*desk+.068*(act.narrow||0)+.106*(gazeY-.88*focus)*focus);
-      const closed=max(act.close||0,blink);
+      const closed=max(act.close||0,blink,(i?act.rightEye:act.leftEye)||0);
       const normal=(drop+(1-drop)*closed)*(1-cheerful),shut=normal+cheerful;
       const {cover,parts,water,skin,lashPaint}=lids[i];
       const lower=(.34*drop+(1-.34*drop)*closed)*(1-cheerful);
@@ -887,15 +892,16 @@ window.makePortrait=function(canvas,initialHair){
         m.morphTargetInfluences[1]=cheerful;
       }
       const flick=.0041*drift(2.83*t+7.31)+.0023*drift(1.13*t);
-      const {eyeball,offset,iris}=pupils[i];
+      const {eyeball,offset,iris}=pupils[i],observing=act.observing||0;
       iris.morphTargetInfluences[0]=downcast;
       const converge=clamp(focus+.62*desk);
-      eyeball.rotation.set((.066+.073*converge)*gazeY+.0027*drift(t*2.34),
-        (.094+.026*converge)*gazeX-.016*side*converge+flick,0,'YXZ');
+      eyeball.rotation.set((.066+.073*converge+.031*observing)*gazeY+.0027*drift(t*2.34),
+        (.094+.026*converge+.068*observing)*gazeX-.016*side*converge+flick,0,'YXZ');
       offset.value.set(sin(eyeball.rotation.y)*83,sin(eyeball.rotation.x)*83);
       const touching=(hover==='ribbon-'+(i?'r':'l')||hover==='hair-'+(i?'r':'l'));
       const flutter=clamp(r.tug[i]+r.air,-.062,.062)+(touching?.008*sin(t*4.3)*clamp(s.interest||0):0);
-      const air=wind*(.006*sin(2.78*t+i*.42)+.004*sin(4.13*t+i));
+      const gust=(i?act.rightLock:act.leftLock)||0;
+      const air=gust+wind*(.006*sin(2.78*t+i*.42)+.004*sin(4.13*t+i));
       tails[i].rotation.set(.006*sin(t*1.79+i)-.45*lean+.42*dip,.009*sway+.005*x+.28*drag,
         .006*sin(1.91*t+.8*i)+.005*x+.009*side*happy-.004*side*breath+air+.021*(trailing-turn)+flutter-.55*joint.rotation.z+.44*trail+.16*drag);
       strands[i].rotation.z=.0025*sin(1.81*t+i)+.002*x+.3*air+.009*(trailing-turn)+flutter*.32-.65*joint.rotation.z+.19*trail;
