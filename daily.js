@@ -12,9 +12,11 @@ window.wireDaily=api=>{
     read:['book','读书','Read a book'],
     offer:['letter','递篇论文','Get a paper'],
     game:['console','偷偷玩游戏','Play a game'],
+    butterfly:['butterfly','逗蝴蝶','Butterfly'],
+    sky:['sky','窗边拾光','Window lights'],
     rest:['back-home','回到窗边','By the window']
   };
-  const rotation=['cat','read','brew','sip','offer','game'];
+  const rotation=['cat','read','brew','butterfly','sip','offer','game'];
   const owner=location.hostname==='127.0.0.1'&&location.pathname.startsWith('/preview/')&&window!==window.parent;
   let mode='',take=-1,autoAt=13,idx=0,tip=0,hover='',at=0,lastTip=-30,lastPaper=-1,bookmark=0,lastHello=0;
   let hoverAck=false,temporarilyPlaying=false,returning=false;
@@ -26,7 +28,7 @@ window.wireDaily=api=>{
     autoAt=.5;
   }
   for(const [key,[icon]] of Object.entries(options)){
-    if(key!=='rest'&&!m.list.includes(key))continue;
+    if(key!=='rest'&&key!=='sky'&&!m.list.includes(key))continue;
     const button=document.createElement('button');
     button.type='button';button.dataset.daily=key;
     button.innerHTML='<svg aria-hidden="true"><use href="#m-'+icon+'"/></svg><span></span>';
@@ -40,7 +42,20 @@ window.wireDaily=api=>{
   function clear(){
     clearTimeout(tip);aside.hidden=true;
   }
+  function skyLabel(){
+    const kind=api.skyType?.()||'petals';
+    const labels={
+      rain:['画雨痕','Rain tracing'],stars:['连成星座','Draw stars'],
+      dust:['追光点','Trace light'],lamps:['点亮流萤','Fireflies'],
+      sunset:['收集晚霞','Catch sunlight'],mist:['雾中拾光','Trace the mist']
+    };
+    const button=panel.querySelector('[data-daily="sky"]');
+    options.sky=['sky',...(labels[kind]||['花瓣起舞','Petal dance'])];
+    button.querySelector('span').textContent=t(...options.sky.slice(1));
+    button.hidden=api.allowSky?!api.allowSky():false;
+  }
   function translate(){
+    skyLabel();
     const [icon,cn,en]=options[mode]||['daily','她的日常','Moments'];
     chooser.querySelector('span').textContent=t(cn,en);
     chooser.querySelector('use').setAttribute('href','#m-'+icon);
@@ -110,6 +125,10 @@ window.wireDaily=api=>{
       else if(visits.offer%3===0)say('如果用得上，\n引文也备好了。','Citing this one? The BibTeX is ready.',4000);
       else say('这篇给你，\n要看看吗？','I set this one aside for you.',4000);
     }
+    if(type==='flight'){
+      if(d.visits===1)say('它也喜欢这条发带。','It likes this ribbon too.');
+      if(d.visits===3)say('慢一点呀，\n小家伙。','Easy, little one.');
+    }
     if(type==='page')bookmark=d.index;
     if(type==='take'){accept(d.index)}
     if(type==='pet')affection(d.zone,false);
@@ -157,6 +176,12 @@ window.wireDaily=api=>{
   function run(id,user=true){
     if(intro.hidden||!Object.hasOwn(options,id))return;
     hide();clear();quiet();
+    if(id==='sky'){
+      autoAt=time()+25;
+      if(!api.allowSky?.())return;
+      api.playSky();
+      return;
+    }
     if(id==='rest'){
       returning=!!m.current;
       m.stop(temporarilyPlaying||api.isPaused());
@@ -172,14 +197,26 @@ window.wireDaily=api=>{
   chooser.onclick=e=>{
     if(!panel.hidden){hide();return}
     quiet();clear();panel.hidden=false;chooser.setAttribute('aria-expanded','true');
-    if(e.detail===0)panel.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+    const box=panel.getBoundingClientRect();
+    if(box.bottom>innerHeight||box.top<document.querySelector('header').getBoundingClientRect().bottom)
+      panel.scrollIntoView({block:'nearest',behavior:'instant'});
+    if(e.detail===0)focusAction(panel.querySelector('[aria-pressed=true]')||panel.querySelector('button'));
   };
+  function focusAction(button){
+    if(!button)return;
+    button.focus({preventScroll:true});
+    const top=button.offsetTop, bottom=top+button.offsetHeight;
+    if(top<panel.scrollTop)panel.scrollTop=top;
+    if(bottom>panel.scrollTop+panel.clientHeight)panel.scrollTop=bottom-panel.clientHeight;
+  }
   panel.onkeydown=e=>{
     const keys=['ArrowUp','ArrowLeft','ArrowDown','ArrowRight','Home','End'];
     if(!keys.includes(e.key))return;
-    const buttons=Array.from(panel.children),n=buttons.length,k=buttons.indexOf(document.activeElement);
-    const next=e.key==='Home'?0:e.key==='End'?n-1:(k+(keys.indexOf(e.key)<2?-1:1)+n)%n;
-    e.preventDefault();buttons[next].focus({preventScroll:true});
+    const buttons=Array.from(panel.children).filter(b=>!b.hidden),n=buttons.length,k=buttons.indexOf(document.activeElement);
+    const vertical=e.key==='ArrowUp'||e.key==='ArrowDown';
+    const step=vertical?getComputedStyle(panel).gridTemplateColumns.split(' ').length:1;
+    const next=e.key==='Home'?0:e.key==='End'?n-1:(k+(keys.indexOf(e.key)<2?-step:step)+n)%n;
+    e.preventDefault();focusAction(buttons[next]);
   };
   document.addEventListener('pointerdown',e=>{
     if(!intro.contains(e.target))hide();
@@ -202,6 +239,7 @@ window.wireDaily=api=>{
     }
   }
   const hints={
+    'butterfly':['点一下它，\n看它飞去哪边。','Tap it to watch it fly.'],
     'pin':['点发夹，看看今天的穿搭。','Tap the clip for today’s look.'],
     'gem':['点一下吊坠，挑篇论文吧。','Tap the pendant for a paper.'],
     'paw-l':['碰一下小爪子。','Tap a paw.'],'paw-r':['碰一下小爪子。','Tap a paw.'],
@@ -251,10 +289,11 @@ window.wireDaily=api=>{
       else if(mode==='brew')say('你也来一杯吗？','Would you like a cup too?');
       else say(...words[lastHello++%words.length]);
     }else{
-      react('breeze',u,v,'petal');
+      if(api.allowSky?.()&&!api.isPaused())api.playSky(u,v);
+      else react('breeze',u,v,'petal');
     }
   }
   touch.addEventListener('pointerleave',()=>move(-1,-1));
   window.addEventListener('blur',()=>move(-1,-1));
-  return {tick,move,tap,run,update,translate,hide,clear,resetPause(){temporarilyPlaying=false}};
+  return {tick,move,tap,run,update,translate,hide,clear,skyLabel,say,resetPause(){temporarilyPlaying=false}};
 };

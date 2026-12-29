@@ -112,7 +112,16 @@ footer a{gap:6px}
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*,*::after{transition:none!important;animation:none!important}}
 
 #stage{overflow:hidden}
-#scenery{filter:blur(2.25px) saturate(.87);opacity:.87}
+#scenery{filter:blur(1.35px) saturate(.92);opacity:.935}
+#scenery>span{position:absolute;inset:0;background:inherit}
+#stage[data-light="rain"] #scenery{filter:blur(1.05px) saturate(.94)}
+#stage[data-scene="rain"]:is([data-phase="sunset"],[data-phase="dawn"]) #scenery{filter:blur(1.05px) brightness(.79) saturate(.88)}
+#stage:is([data-scene="study"],[data-scene="lantern"],[data-scene="observatory"],[data-scene="stars"]) #scenery{filter:blur(1.25px) saturate(.96);opacity:.99}
+#stage:is([data-scene="study"],[data-scene="lantern"]) #model{filter:brightness(.963) saturate(.95) sepia(.072)}
+#stage:is([data-scene="stars"],[data-scene="observatory"]) #model{filter:brightness(.943) saturate(.91) hue-rotate(-4deg)}
+#stage[data-scene="sunset"] #model{filter:sepia(.086) saturate(1.05)}
+#stage[data-scene="mist"] #model{filter:saturate(.88)}
+.look-note .window-name{margin:1px 0 6px;color:#815169;font-size:13px;letter-spacing:.04em}
 
 /* Weather and the outfit note share the existing interaction area. */
 #today {font-variant-numeric:tabular-nums;gap:6px}
@@ -171,7 +180,9 @@ footer a{gap:6px}
 #daily[aria-expanded=true],#daily:hover{background:white;color:#9d3e61}
 #daily i{display:block;width:6px;height:6px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);margin:-3px 1px 0 2px}
 #daily[aria-expanded=true] i{transform:rotate(225deg);margin-top:3px}
-#pastimes{position:absolute;top:calc(100% + 10px);left:0;border:1px solid #fff9;box-shadow:0 12px 32px #40334a24;border-radius:20px;padding:7px;background:#fffdfaf5;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);display:grid;gap:1px}
+#pastimes{position:absolute;top:calc(100% + 10px);left:0;width:max-content;border:1px solid #fff9;box-shadow:0 12px 32px #40334a24;border-radius:20px;padding:7px;background:#fffdfaf5;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);display:grid;gap:1px}
+#pastimes{max-height:min(417px,calc(80vh - 70px));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#pastimes button[hidden]{display:none}
 #pastimes button{border-radius:13px;min-width:131px;padding:9px 11px;min-height:40px}
 #pastimes button:hover,#pastimes button[aria-pressed=true]{background:#f9e8ed;color:#8f3a5b}
 #pastimes [data-daily="rest"]{border-top:1px solid #eee1e1;color:#576684;border-radius:0 0 12px 12px}
@@ -191,9 +202,6 @@ footer a{gap:6px}
   #daily{min-height:34px;padding:0 10px}
   #interlude button{gap:5px}
   #interlude svg{width:16px;height:16px}
-  #pastimes{left:auto;right:0;grid-template-columns:auto auto;gap:2px}
-  #pastimes button{min-width:99px;padding-inline:9px}
-  #pastimes [data-daily="rest"]{grid-column:1/-1;justify-content:center}
   #aside-line{left:4.5%;right:auto;top:calc(6% + 45px);font-size:.75rem;line-height:1.5;padding:8px 10px;max-width:min(27.5%,168px);border-radius:13px 13px 3px 13px}
 }
 @media(max-width:365px){
@@ -204,4 +212,24 @@ footer a{gap:6px}
   #stage:is([data-active=read],[data-active=game],[data-active=cat],[data-active=brew]) #discover{width:39px;height:39px;padding:0}
   #stage:is([data-active=read],[data-active=game],[data-active=cat],[data-active=brew]) #discover span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
   #stage:is([data-active=read],[data-active=game],[data-active=cat],[data-active=brew]) #discover svg{width:18px;height:18px}
+}
+/* The narrow desktop stage is only 422px high. Keep all nine activities
+   within the portrait and let the menu scroll on short landscape screens. */
+@media(min-width:801px) and (max-width:1230px){
+  #pastimes{padding:5px;max-height:min(334px,calc(90vh - 72px))}
+  #pastimes button{min-height:34px;padding-block:5px}
+}
+/* Anchor the three rows below the chin on mobile. */
+@media(max-width:800px){
+  #pastimes{left:auto;max-height:calc(clamp(300px,74vw,460px) - 70px);top:calc(clamp(300px,74vw,460px) * .94 - 151px);right:-1.1vw;width:93.2vw;max-width:93.2vw;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px;gap:2px 1px}
+  #pastimes button{min-width:0;min-height:40px;justify-content:center;font-size:.75rem;padding:5px 3px;gap:4px;white-space:normal;line-height:1.15}
+  #pastimes [data-daily="rest"]{grid-column:auto;border-top:0;border-radius:13px}
+  #interlude:has(#daily[aria-expanded=true])~.tools:not(.sky-control){visibility:hidden}
+  html[lang="en"] #pastimes button{font-size:.72rem}
+}
+@media(min-width:460px) and (max-width:800px){
+  #pastimes button,html[lang="en"] #pastimes button{font-size:.84rem}
+}
+@media(max-width:359px){
+  html[lang="en"] #pastimes svg{display:none}
 }

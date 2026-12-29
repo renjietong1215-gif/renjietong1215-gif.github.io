@@ -126,13 +126,44 @@
     if(wardrobe?.current)canvas.style.backgroundImage='url('+wardrobe.current.image.src+')';
   };
   const bg=$('scenery');
+  let view=bg.dataset.scene||'window',pendingView='',change=0;
+  function setView(plan){
+    const {scene,phase}=plan;
+    stage.dataset.phase=phase;
+    stage.dataset.sky=plan.weather;
+    stage.dataset.light=SakuraSeasons.scenes[scene][2];
+    if(view===scene||pendingView===scene){
+      if(view===scene&&pendingView){change++;pendingView=''}
+      return;
+    }
+    const key=++change;
+    pendingView=scene;
+    const next=new Image();
+    next.src='assets/'+scene+'.webp';
+    next.decode().then(()=>{
+      if(key!==change)return;
+      pendingView='';view=scene;
+      bg.replaceChildren();
+      if(!paused&&look.motion&&!reduce.matches&&bg.style.backgroundImage&&bg.animate){
+        const old=document.createElement('span');
+        old.style.backgroundImage=bg.style.backgroundImage;
+        bg.append(old);
+        const fade=old.animate([{opacity:1},{opacity:0}],{duration:850,easing:'ease-in-out',fill:'forwards'});
+        fade.onfinish=()=>old.remove();
+      }
+      bg.style.backgroundImage='url("'+next.src+'")';
+      bg.dataset.scene=stage.dataset.scene=view;
+      daily?.skyLabel();
+      dirty=true;start();
+    }).catch(()=>{if(key===change)pendingView=''});
+  }
   function labelLook(){
     const selection=wardrobe?.current;
     if(!selection)return;
     const {current,look:style,state}=selection;
     const btn=$('today'), icon=btn.querySelector('use'), label=btn.querySelector('span');
     btn.hidden=false;$('meteo-credit').hidden=!current;
-    const title=t(...style.name);
+    const title=t(...style.name)+' · '+t(...SakuraSeasons.scenes[selection.scene]);
     if(current){
       const [cn,en,type]=SakuraWardrobe.condition(current),degree=Math.round(current.temperature_2m)+'°';
       icon.setAttribute('href','#'+type);
@@ -156,13 +187,16 @@
     react('happy',.66,.2,'star');
     greeting.hidden=true;
     const rainy=current&&SakuraWardrobe.condition(current)[2]==='rain';
-    const talk=state==='live'&&style.weatherLine&&(selection.id==='garnet'||rainy)?style.weatherLine:style.line;
+    const talk=state==='live'&&selection.mode==='auto'&&style.weatherLine&&(selection.id==='garnet'||rainy)?style.weatherLine:style.line;
     bubble(card,t(...talk));
     card.querySelector('.dismiss').onclick=hideLook;
     $('today').setAttribute('aria-expanded','true');
     clearTimeout(hideTimer);
     const title=document.createElement('strong');
     title.textContent=t(...style.name);card.prepend(title);
+    const viewName=document.createElement('div');viewName.className='window-name';
+    viewName.textContent=t(...SakuraSeasons.scenes[selection.scene]);
+    title.after(viewName);
     if(current){
       const temp=Math.round(current.temperature_2m),feels=Math.round(current.apparent_temperature);
       const [cn,en]=SakuraWardrobe.condition(current);
@@ -185,6 +219,7 @@
   });
   document.addEventListener('keydown',e=>{if(e.key==='Escape')hideLook()});
   wardrobe=SakuraWardrobe.create(selection=>{
+    setView(selection);
     if(girl){
       girl.wear(selection.id,selection.image,selection.look);
       girl.breeze(selection.current?.wind_speed_10m);
@@ -193,10 +228,9 @@
     if(!selection.refined)hideLook();
     labelLook();dirty=true;start();
   });
-  function apply(next){
+  function apply(next,simulation=''){
     look={...next};
-    bg.style.backgroundImage='url("assets/'+look.scene+'.webp")';
-    const ready=wardrobe.select(look.outfit);
+    const ready=wardrobe.select(look.outfit,look.scene,simulation);
     if(girl)girl.ready=ready;
     girl?.colorHair(look.hair);daily?.update(look.motion&&!staticMode);setPaused();dirty=true;start();
   }
@@ -210,8 +244,8 @@
       }
       if(e.data?.type!=='try-style')return;
       const v=e.data.style;
-      if(v&&/^#[0-9a-f]{6}$/i.test(v.hair)&&['window','room','sakura','stars'].includes(v.scene)&&
-        (v.outfit==='auto'||SakuraWardrobe.valid(v.outfit)))apply(v);
+      if(v&&/^#[0-9a-f]{6}$/i.test(v.hair)&&(v.scene==='auto'||SakuraSeasons.valid(v.scene))&&
+        (v.outfit==='auto'||SakuraWardrobe.valid(v.outfit)))apply(v,e.data.demo);
     });
   }
   function start(){
@@ -270,7 +304,7 @@
         girl.pose(look.motion?clock:0);girl.render();
       }
     }
-    if(!paused)weather.draw(clock,look.scene,look.petals);
+    if(!paused||dirty)weather.draw(clock,view,look.petals&&!paused,wardrobe?.current);
     dirty=false;
     if(paused||(!look.motion&&!look.petals)){running=false;return}
     requestAnimationFrame(frame);
@@ -291,7 +325,7 @@
         list.push({kind,side,at:clock,variant:(++reactionNumber*.618)%1});
       }
     }
-    if(!paused&&look.petals&&clock-lastBurst>.36){
+    if(fx!=='quiet'&&!paused&&look.petals&&clock-lastBurst>.36){
       weather.burst(u,v,fx);lastBurst=clock;
     }
     dirty=true;start();
@@ -310,7 +344,7 @@
     if(daily&&!staticMode)return daily.tap(u,v);
     const center=innerWidth>800?.56:.5;
     const r=(u-center)*stage.clientWidth/stage.clientHeight;
-    if(Math.abs(r)>.51){react('nod',u,v,look.scene==='stars'?'star':'petal');return}
+    if(Math.abs(r)>.51){react('nod',u,v,SakuraSeasons.scenes[view][2]==='stars'?'star':'petal');return}
     if(wardrobe.current&&r>.044&&r<.235&&v>.10&&v<.267){showLook();return}
     if(v>.56&&Math.abs(r)<.24){recommend();return}
     if(v<.225||Math.abs(r)>.184){
@@ -336,7 +370,7 @@
     if(press&&press.id===e.pointerId){
       const dx=e.clientX-press.x,dy=e.clientY-press.y;
       if(Math.hypot(dx,dy)>6)press.dragged=true;
-      if(!look.motion||!press.dragged)return;
+      if(!look.motion||!press.dragged||press.tracing)return;
       // Resist at the edges. Reversing a long drag immediately moves the pose back.
       press.travel=clamp(press.travel+(e.clientX-press.last)/stage.clientHeight*1.42,-1.01,1.01);
       press.last=e.clientX;
@@ -350,7 +384,9 @@
     // back to this button. Vertical scrolling still uses CSS touch-action.
     if(e.pointerType==='touch'||e.pointerType==='pen')e.preventDefault();
     const held=girl?.state.turn||0;
-    press={id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,travel:.56*Math.atanh(clamp(held/.56,-.944,.944))};
+    const [u,v]=where(e);
+    const tracing=!paused&&weather?.tracing(clock)&&(u<.33||u>.75||v<.14);
+    press={tracing,id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,travel:.56*Math.atanh(clamp(held/.56,-.944,.944))};
     turn=held;daily?.move(-1,-1);touch.setPointerCapture(e.pointerId);
   };
   function relax(){
@@ -385,6 +421,23 @@
   try{girl=window.portrait=makePortrait(canvas,look.hair)}catch(err){console.warn('Static portrait mode',err);drawFallback()}
   if(girl?.moments){
     daily=wireDaily({girl,stage,canvas,touch,t,$,react,recommend,showLook,time:()=>clock,
+      skyType:()=>SakuraSeasons.scenes[view][2],allowSky:()=>look.petals,
+      playSky:(u,v)=>{
+        if(paused){daily.say('先按播放，\n窗外就会动啦。','Press play to animate the view.');return}
+        const type=weather.play(u,v,clock,view);
+        if(girl){girl.state.side=(u??.87)<.52?-1:1}
+        react('breeze',u??.87,v??.34,'quiet');
+        if(u!=null)return;
+        const note={
+          rain:['在窗边划一划，\n画点小水花。','Trace raindrops along the window.'],
+          stars:['在夜空划一划，\n把星星连起来。','Trace a constellation in the sky.'],
+          lamps:['它们在跟着你呢。','The fireflies are following you.'],
+          sunset:['你也接住了\n一点晚霞。','You caught a ray of sunset.'],
+          mist:['雾里也有光。','A little light in the mist.'],
+          dust:['慢慢挪动鼠标，\n光就跟过来了。','Move gently to gather the light.']
+        }[type]||['划过花瓣，\n让它们飞起来。','Brush past the petals to stir them.'];
+        daily.say(...note,3250);
+      },
       quiet:()=>{greeting.hidden=true;hideLook()},
       isPaused:()=>paused,
       resume:()=>{const wasPaused=paused;paused=false;setPaused();dirty=true;start();return wasPaused},

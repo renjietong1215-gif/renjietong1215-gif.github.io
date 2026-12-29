@@ -125,10 +125,7 @@ window.makeHands=S=>{
     `);
   };
   const milk=flat(0xfff8ea);
-  const wardrobe={
-    garnet:[0x811834,0x8e243a,'coat'],knit:[0xfff0dc,0xffeed9,'wool'],iris:[0x242844,0x313455,'tweed'],
-    rose:[0xee9caa,0xffe5d6,'lace'],jade:[0xa6cebb,0xfff2d8,'lace'],nocturne:[0x342943,0xded9ff,'lace']
-  };
+  const patterns=window.SakuraTailoring.patterns;
   // Parallel-transport cross sections of a curved digit, preserving the width
   // of the oval at the nail bed, even when its final phalanx bends inwards.
   function loft(nodes,n){
@@ -452,16 +449,23 @@ window.makeHands=S=>{
       }
       norm.needsUpdate=true;
     }
-    // A short portion of the upper arm is exposed below the three cap
+    // A short portion of the upper arm is exposed below the lighter
     // sleeves. The proximal end stays tucked inside the moving sleeve.
     const flex=sweep(mount,'Elbow crease',20,skin);
     region(flex.geometry,-1);
-    function upperArm(A,E,bare){
-      const lift=1-smooth(1140,1230,-E.y);
+    const georgette=mat(0xedd5bb,.65,.07);
+    function upperArm(A,E,bare,strength){
+      const openings=patterns[readOutfit()]?.opening;
+      const lift=openings?smooth(.03,.46,strength):1-smooth(1140,1230,-E.y);
       flex.visible=bare&&lift>0;
       if(!flex.visible)return;
       const g=flex.geometry,p=g.attributes.position;
-      const inset=P(...local(S.frame,985,895,28));
+      const sleeve=(patterns[readOutfit()]||patterns.knit).sleeves[+(side>0)];
+      const draped=patterns[readOutfit()]?.elbow;
+      flex.material=draped?georgette:skin;
+      if(draped)georgette.color.set(draped);
+      const origin=openings?.[+(side>0)]||900;
+      const inset=P(...local(S.frame,sleeve[1],origin-48,30));
       const elbow=E.clone().lerp(A,.021);
       const d=elbow.clone().sub(inset).normalize();
       ox.copy(d).cross(P(0,0,1)).normalize();oy.copy(ox).cross(d).normalize();
@@ -471,10 +475,11 @@ window.makeHands=S=>{
         basePoint.x-=10*sin(PI*t);
         basePoint.z-=55*sin(PI*t);
         basePoint.addScaledVector(d,54*sin(angle));
-        const r=cos(angle)*(65-7*t)*lift*smooth(0,.38,t);
+        const r=cos(angle)*(draped?72+14*sin(PI*t)-12*t:67-8*t)*lift*smooth(0,.29,t);
         for(let i=0;i<=span;i++){
           const [c,s]=radial[i];
-          vec.copy(basePoint).addScaledVector(ox,r*c).addScaledVector(oy,r*s);
+          const fold=draped?1+.035*sin(t*10+c*3)*sin(11*PI*i/span)+.042*cos(t*18+s*5):1;
+          vec.copy(basePoint).addScaledVector(ox,r*c*fold).addScaledVector(oy,r*s*fold);
           p.setXYZ(j*(span+1)+i,vec.x,vec.y,vec.z);
         }
       }
@@ -503,15 +508,14 @@ window.makeHands=S=>{
       const mid=A.clone().addScaledVector(reach,along);
       // Set lateral elbow placement in the torso's frame. Spin about the
       // shoulder-to-wrist line to satisfy this target without changing reach.
-      const rig=({nocturne:[465,904],rose:[450,917],jade:[399,921],
-        iris:[398,960],garnet:[385,966],knit:[388,963]})[readOutfit()]||[419,937];
+      const rig=(patterns[readOutfit()]||patterns.knit).sleeves;
       const lift=1-smooth(616,851,-B.y);
       // Carry the toy with open elbows. Bring the active elbow closer to
       // the torso as the fingers rise, without changing either bone length.
       const opening=style==='kettle'?82:style==='cup'?58+92*lift:style==='cradle'?79:style==='pad'?43:
         style==='hold'?mix(184,43,curl):18;
       const travel=clamp((B.x-A.x)*.17,-48,48);
-      const aim=P(...local(S.frame,rig[+right]+travel+side*opening,1212,251));
+      const aim=P(...local(S.frame,rig[+right][2]+travel+side*opening,1212,251));
       const horizontal=P(1,0,0);
       const tangentPlane=horizontal.clone().cross(reach).normalize();
       const lateral=reach.clone().cross(tangentPlane).normalize();
@@ -527,7 +531,7 @@ window.makeHands=S=>{
       }
       armShape.visible=long;cuff.visible=true;
 
-      upperArm(A,E,!long&&style==='cup');
+      upperArm(A,E,!long&&(!patterns[readOutfit()]?.drape||style==='cup'),lifted);
       const dir=E.clone().sub(B).normalize();
       const len=B.distanceTo(E);
       const tangent=min(len*.183,89);
@@ -545,7 +549,11 @@ window.makeHands=S=>{
         const f=min(1,j/rim),t=pow(f,1.34),cap=max(0,(j-rim)/(limbRows-rim))*PI/2;
         curve.getPoint(t,basePoint);curve.getTangent(t,direction);
         ox.copy(direction).cross(axis).normalize();oy.copy(ox).cross(direction).normalize();axis.copy(oy);
-        const shape=mix(scale,.95,smooth(.01,.59,t));
+        // Blend into the inside of the cuff beyond the bare wrist. The
+        // skin ring and hand remain identical at the visible seam. Leave
+        // room for tight velvet as well as deep knit valleys at the elbow.
+        const inside=long?1-.24*smooth(37,73,t*len):1;
+        const shape=inside*mix(scale,.95,smooth(.01,.59,t));
         const radius=shape*(wRadius+21*smooth(.022,.636,t)+7*sin(t*PI)+2.1*smooth(.44,.8,t));
         const thickness=shape*(zRadius+28*smooth(0,.64,t)+7*sin(t*PI)+3*smooth(.5,.91,t));
         const mass=1+.025*sin(PI*smooth(.277,.949,t))-.035*smooth(.74,1,t);
@@ -613,6 +621,13 @@ window.makeHands=S=>{
           if(fibre<1.5){
             outgoingLight*=1.+.091*stitches+.054*seam;
             outgoingLight+=vec3(.096,.075,.057)*pow(max(0.,seam),3.);
+          }else if(fibre>3.5){
+            float flute=cos(p.x*43.98+.91*sin(p.y*5.31)+.3*cos(p.y*14.03));
+            outgoingLight*=1.+flute*.079;
+            outgoingLight+=vec3(.065,.061,.093)*pow(max(0.,flute),4.);
+          }else if(fibre>2.5){
+            float velvet=pow(1.-min(1.,abs(n.z)),1.55);
+            outgoingLight+=vec3(.044,.107,.073)*velvet;
           }else{
             float woven=cos(p.x*249.+sin(p.y*179.))*cos(p.y*219.);
             outgoingLight*=1.+.176*woven;
@@ -644,7 +659,8 @@ window.makeHands=S=>{
           const striation=sin(8*a+cos(t*5+a))*.7+.67*cos(5*a-4*t)+.24*sin(14*a+12*t);
           const seam=cos(t*29+2.44*cos(a*2+t)+.98*sin(13*t+3*a));
           const wrinkle=(.7+5.8*gathered+4.84*fold)*seam+3.8*sin(t*15+2.1*sin(a*2));
-          const r=cos(arc)*(43+33*smooth(.064,.275,t)+10*t+smooth(.083,.28,t)*(4.1*striation+wrinkle)+6.5*gathered);
+          const puff=wool.value===4?11*sin(PI*t)**2:wool.value===3?-6*smooth(.08,.38,t):0;
+          const r=cos(arc)*(43+puff+33*smooth(.064,.275,t)+10*t+smooth(.083,.28,t)*(4.1*striation+wrinkle)+6.5*gathered);
           vec.copy(basePoint).addScaledVector(ox,r*c).addScaledVector(oy,r*s*.965);
           p.setXYZ(j*(span+1)+i,vec.x,vec.y,vec.z);
         }
@@ -765,12 +781,13 @@ window.makeHands=S=>{
     function place({pose='hold',at,rot=[0,0,0],scale=.94,bend=0,stroke=null,touch=false,to=null,curl=0,basis=null,press=0,pinch=null,plane=null}){
       mount.visible=true;select(pose);
       const current=readOutfit()||'knit';
-      const [base,accent,type]=wardrobe[current]||wardrobe.knit,long=type!=='lace';
+      const [base,accent,type]=(patterns[current]||patterns.knit).cuffs,long=type!=='lace';
       if(style!==current){
         style=current;sleeveMat.color.set(base);cuffMat.color.set(accent);
-        wool.value=type==='wool'?1:type==='tweed'?2:0;
-        sleeveMat.emissive.set(type==='wool'?0xc99b82:type==='tweed'?0x473047:0x5e1822);
-        sleeveMat.emissiveIntensity=type==='wool'?.42:.17;
+        wool.value=type==='wool'?1:type==='tweed'?2:type==='velvet'?3:type==='chiffon'?4:0;
+        sleeveMat.emissive.set(type==='wool'?base:type==='tweed'?0x473047:type==='velvet'?0x183830:type==='chiffon'?0xc0b9dc:current==='maple'?0x98583f:0x5e1822);
+        sleeveMat.emissiveIntensity=type==='wool'?.29:type==='velvet'?.09:.17;
+        silk.scale.set(1,type==='velvet'?.60:type==='chiffon'?.72:1,1);
         armShape.visible=long;silk.visible=long;bracelet.visible=!long&&side===1;
       }
       const {specs}=styles[pose];

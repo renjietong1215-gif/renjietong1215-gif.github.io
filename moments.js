@@ -4,8 +4,8 @@ window.makeMoments=options=>{
   'use strict';
   const S=makeStudio(options);
   const {T,table,joint,clamp,smooth,windowed,mix,point,head,frame,skull,coatZ,canvas,readOutfit}=S;
-  const lengths={cat:15.4,brew:16.7,sip:10.9,read:20.5,offer:12.4,game:13.6};
-  const builders={cat:window.plushScene,brew:window.brewScene,sip:window.sipScene,read:window.paperScene,offer:window.paperScene,game:window.gameScene};
+  const lengths={cat:15.4,brew:16.7,sip:10.9,read:20.5,offer:12.4,game:13.6,butterfly:16.32};
+  const builders={cat:window.plushScene,brew:window.brewScene,sip:window.sipScene,read:window.paperScene,offer:window.paperScene,game:window.gameScene,butterfly:window.butterflyScene};
   const list=Object.keys(builders).filter(id=>!!builders[id]);
   const studios={},targets=[];
   // A book is already close to the desk. The pot needs a steadier lift,
@@ -13,14 +13,14 @@ window.makeMoments=options=>{
   // [hands start, settled, eyes, head, time to put away]
   const timing={cat:[.17,1.44,.48,.93,1.63],brew:[.11,1.46,.52,.99,1.69],
     sip:[.24,1.46,.63,1.16,1.66],read:[.16,1.37,.56,1.08,1.59],
-    offer:[.22,1.45,.61,1.12,1.73],game:[.13,1.24,.4,.88,1.53]};
+    offer:[.22,1.45,.61,1.12,1.73],game:[.13,1.24,.4,.88,1.53],butterfly:[0,.83,.61,1.13,.85]};
   const wash=S.tex(128,128,(c,w,h)=>{
     const g=c.createRadialGradient(64,64,10,64,64,64);
     g.addColorStop(0,'#54173357');g.addColorStop(.54,'#6f16363c');g.addColorStop(1,'#68153100');c.fillStyle=g;c.fillRect(0,0,w,h);
   });
   const shade=S.mesh(table,'Soft contact',new T.PlaneGeometry(1,1),S.flat(0xffffff,{map:wash,transparent:true,depthWrite:false}));
   shade.visible=false;
-  const shadows={cat:[746,921,623,717],brew:[633,918,870,539],read:[566,962,645,387],offer:[655,889,669,670],game:[729,919,538,358],sip:[698,779,412,336]};
+  const shadows={cat:[746,921,623,717],brew:[633,918,870,539],read:[566,962,645,387],offer:[655,889,669,670],game:[729,919,538,358],butterfly:[0,0,0,0],sip:[698,779,412,336]};
   let now=0,previous=0,lastTick=0,cur=null,follow=null,hands=null,visibleZone='',hoverStart=0;
   let listener=()=>{};
   let width=0,height=0;
@@ -89,7 +89,7 @@ window.makeMoments=options=>{
     a.w=held;
     a.active=visibleZone;a.over=now-hoverStart;
     const side=a.id==='read'?-1:a.id==='offer'?-1:1;
-    const drop=a.id==='read'||a.id==='game'?517:a.id==='brew'?0:795;
+    const drop=a.id==='read'||a.id==='game'?517:a.id==='brew'||a.id==='butterfly'?0:795;
     a.parent.position.y=-drop*(1-held);
     a.parent.position.x=drop?side*(1-held)*(71+43*held):0;
     a.parent.position.z=drop?-126*(1-held):0;
@@ -109,7 +109,7 @@ window.makeMoments=options=>{
     if(cur){
       cur.view.place(cur,mark);
       const [sx,sy,sw,sh]=shadows[cur.id];
-      shade.scale.set(sw,sh,1);shade.visible=cur.w>.02;
+      shade.scale.set(sw,sh,1);shade.visible=sw>0&&cur.w>.02;
       shade.material.opacity=cur.w*(cur.id==='sip'?.76:.87);
       S.set(shade,sx+cur.parent.position.x,sy-cur.parent.position.y,342);
       if(cur.w<.43)targets.length=0;

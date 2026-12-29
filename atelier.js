@@ -1,5 +1,5 @@
 // Curled guard hairs, fine cloth relief and metal findings. The spline guides
-// below are recorded in the same 800 × 625 fitting view for all six garments.
+// below are recorded in the same 800 × 625 fitting view for the original garments.
 window.makeAtelier=env=>{
   'use strict';
   const {T,frame,head,falls,strands,group,paintMat,hairMat,dye,coatZ,surface,clearMeshes}=env;
@@ -94,7 +94,7 @@ window.makeAtelier=env=>{
   const region=new T.CanvasTexture(canvas);
   const mode={value:0},direction={value:0};
   const fabric=hairMat.clone();
-  fabric.customProgramCacheKey=()=> 'fitted-weave-2';
+  fabric.customProgramCacheKey=()=> 'fitted-weave-3';
   fabric.onBeforeCompile=s=>{
     hairMat.onBeforeCompile(s);
     s.uniforms.cloth={value:region};s.uniforms.couture=mode;s.uniforms.viewShift=direction;
@@ -132,6 +132,17 @@ window.makeAtelier=env=>{
         }else if(couture<4.5){
           sh=.018*sin(u*1.78)+.021*thread;
           sparkle=vec3(.034,.042,.027)*h;
+        }else if(couture>7.5){
+          float gloss=pow(max(0.,cos(.061*f.x+.7*sin(.02*f.y)+viewShift*4.1)),8.);
+          sh=.018*thread+.013*nap;
+          sparkle=vec3(.027,.024,.029)*gloss+vec3(.012,.009,.008)*h;
+        }else if(couture>6.5){
+          sh=.037*nap+.012*thread;
+          sparkle=vec3(.005,.012,.010)*h;
+        }else if(couture>5.5){
+          float pleat=pow(.5+.5*cos(f.x*.19+.88*sin(f.y*.071)+viewShift*2.),4.);
+          sh=.022*thread+.013*nap;
+          sparkle=vec3(.017,.016,.023)*h+vec3(.011,.011,.015)*pleat;
         }else{
           sh=.073*nap+.015*thread;
           sparkle=vec3(.009,.006,.012)*h*max(.23,srgb.r*1.42);
@@ -157,12 +168,15 @@ window.makeAtelier=env=>{
     nocturne:[[452,423,3.8],[481,392,3.3],[425,400,3.7]]
   };
   function tailor(id){
-    mode.value=clothIds.indexOf(id);
+    const {hem}=window.SakuraTailoring.patterns[id];
+    mode.value=({pearl:8,moon:6,magnolia:7,celeste:6,hydrangea:6,solstice:3,maple:1,lilac:0})[id]??clothIds.indexOf(id);
     ctx.save();ctx.fillStyle='black';ctx.fillRect(0,0,1024,1024);
-    ctx.scale(1024/1254,1024/1254);ctx.translate(X(0),Y(0));ctx.scale(k,k);ctx.fillStyle='white';
-    ctx.fill(new Path2D(hems[id]));ctx.restore();region.needsUpdate=true;
+    ctx.scale(1024/1254,1024/1254);
+    if(!hem){ctx.translate(X(0),Y(0));ctx.scale(k,k)}
+    ctx.fillStyle='white';
+    ctx.fill(new Path2D(hem||hems[id]));ctx.restore();region.needsUpdate=true;
     clearMeshes(pins);
-    for(const [px,py,rad] of findings[id]){
+    for(const [px,py,rad] of findings[id]||[]){
       const r=rad*k;
       surface(pins,'Raised detail '+id,21,7,(u,v)=>{
         const a=u*PI*2,x=X(px)+r*cos(a)*v,y=Y(py)+r*sin(a)*v;
