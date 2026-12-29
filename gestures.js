@@ -138,36 +138,73 @@ window.SakuraMoves=(()=>{
     return {pose,place,tap};
   });
 
-  register('ribbon',11.7,[.2,1.61,.51,.92,1.7],(S,parent,h)=>{
+  register('ribbon',12.88,[.021,1.97,.51,.95,2.25],(S,parent,h)=>{
     const {windowed:win,smooth,blink,local,head,table,mix}=S;
+    // Corresponding to the raised lapel, braid, or cape under the curl.
+    // Offset only the lower contact. The ribbon lives in the head frame.
+    const collar={maple:53,magnolia:-4,lilac:11,hydrangea:18,celeste:20,
+      knit:0,rose:5,jade:5,garnet:53,nocturne:-9,iris:6};
     function pose(a){
       const {state:b,t}=a;
       const retry=elapsed(a,'repeat'),side=b.side??-1;
-      const time=retry<60?retry+1.2:t;
+      const time=b.from?retry+1.86:t;
+      const blend=b.from?smooth(0,.66,retry):1;
       const k=sin(PI*smooth(1.54,3.32,time)),smoothOut=smooth(3.14,5.96,time);
-      const raise=win(time,6.1,7.45,8.06,9.18),tug=win(time,7.2,7.82,8.02,8.81);
-      b.tug=k+.79*tug;b.slide=smoothOut-.82*raise;b.lift=raise;
+      const raise=win(time,6.08,7.54,8.22,9.96),tug=win(time,7.24,7.84,8.08,8.95);
+      b.tug=k+.79*tug;b.slide=smoothOut-raise;
+      b.grasp=win(time,1.69,2.173,8.49,9.65)*(1-smooth(.018,.46,b.slide));
+      if(blend<1){
+        b.tug=mix(b.from.tug,b.tug,blend);
+        b.slide=mix(b.from.slide,b.slide,blend);
+        b.grasp=mix(b.from.grasp,b.grasp,blend);
+      }
+      b.pull=b.grasp*(.52+.48*b.tug);
       const ripple=.028*k+.04*tug+.013*sin(time*6.1)*win(time,2.9,3.12,4.14,5.36);
       const attention=win(time,.32,.81,4.95,6.09)+win(time,6.32,7.15,8.12,8.44);
       const sway=side*(.058*attention-.035*k);
       const bright=win(time,4.07,4.93,5.08,5.72);
-      return {look:side*.36*attention,down:.28+.21*smoothOut,focus:.46*b.slide,
+      const act={look:side*.36*attention,down:.28+.21*smoothOut,focus:.46*b.slide,
         gazeX:side*(.84*attention+.05),gazeY:.14+.63*b.slide,neck:.021+.115*b.slide,
         tilt:sway-.048*side,spine:.026*side,shift:side*12,lean:.016+.063*b.slide,torso:side*.032,
         blink:max(blink(t,.43),blink(time,4.27,1.46),blink(time,8.53)),smile:.19+.26*bright+.22*smooth(8,9.2,time),
         squint:.125*k,asym:.21*side,blush:.19*bright,leftLock:side<0?-ripple:0,rightLock:side>0?ripple:0};
+      if(blend<1)for(const k in act)act[k]=mix(b.from.face[k],act[k],blend);
+      b.face=act;
+      return {...act,ribbonPull:side*b.pull,brush:side*smooth(.72,1,b.slide)*smooth(.8,1,a.w)};
     }
     function place(a,mark){
       const {state:b,w,t}=a,sign=b.side??-1,right=sign>0;
-      const hinge=local(head,right?887:412,right?403:458,175);
-      const path=offset(hinge,sign*(b.tug*21-32*b.slide+16*sin(b.slide*PI)),267*b.slide-10*b.tug+4*sin(t),55+156*b.slide);
+      // Grip the free silk loop between the index pad and thumb. Open
+      // before running the fingers down the curl, then re-grip on return.
+      const p=b.pull,v=b.slide,contact=b.grasp;
+      const release=1-contact;
+      const sweep=smooth(.013,1,v),lift=.67*smooth(.015,.57,v)+.33*sweep;
+      const lateral=right?924+31*sweep-25*sin(PI*v):381+128*sweep;
+      const along=(right?412+170*v:477+194*v)+1.8*sin(t);
+      const seam=right?2:collar[S.readOutfit()]||0;
+      const height=(right?86.3:77.4)+57*p+27*release+(right?64:150)*lift+46*sin(PI*v)
+        +seam*smooth(.55,.96,v);
+      const path=local(head,lateral+sign*12*p,along-5.6*p,height);
+      // Move around the shoulder on a slight arc. A straight-in reach
+      // compresses the elbow very abruptly just before the fingers arrive.
+      const pivot=local(S.frame,right?935:409,737,94);
+      const dz=path[2]-pivot[2],up=pivot[1]-path[1];
+      const phase=w-.073*w*(1-w)+.026*sin(2*PI*w);
+      const angle=mix(-1.065,Math.atan2(up,dz),phase);
+      const r=mix(791,Math.hypot(up,dz),w)+95*sin(w*PI);
+      const grip=[path[0]+sign*(74*(1-w)+56*sin(w*PI)),pivot[1]-r*sin(angle),pivot[2]+r*cos(angle)];
       const g=right?h.right:h.left;
-      const take=win(t,.78,1.89,8.26,9.58);
-      const tips=g.place({pose:'float',to:'ribbonPin',curl:take*(1-.71*b.slide),at:offset(lift(path,w,sign,1512),0,0,174*sin(PI*w)),
-        anchor:[21+19*b.slide,-42,-53+23*b.slide],scale:1,
-        pole:[655+sign*432,1262,171+192*w*w],freedom:1-.06*w,
-        frame:[[-sign*(.33+.22*b.slide),-.93*w+.08*(1-w),.59-.93*w+.41*b.slide],[sign*.88,.03,.61]],
-        stroke:[.059*b.tug,.04*b.tug,.03,.036]});
+      const close=w*(contact+.313*v);
+      const tips=g.place({pose:'float',to:'ribbonPin',curl:close,at:grip,
+        // Shift from the pinch point to the heel of the hand as it
+        // opens. This keeps the elbow forward, clear of the upper sleeve.
+        anchor:[43-104*v,-46+25*v,-57+23*v],scale:1,
+        clavicle:.377*lift*w,
+        gripArc:[mix(.39,(right?.397:.52)+v*(right?-.071:-.06),w),
+          mix(.46,right?.998:1.15,w)-(right?-.052:.468)*v*w,
+          mix(-.13,right?.348:.173,w)-v*w*(right?.302:.127),
+          mix(.453,right?.274:.34,w)+v*w*(right?.27:.204)],
+        stroke:[.021*b.tug,.03*b.tug,.022+.018*v,.031+.024*v]});
       mark('bow',table,...offset(tips[0],sign*14,13),123,111);
       S.response.twirl={p:position(S,tips[0]),tug:b.tug,slide:b.slide,sign};
     }
@@ -177,8 +214,10 @@ window.SakuraMoves=(()=>{
       if(!a.lowering&&a.t>1.5&&elapsed(a,'repeat')>4.8){
         const side=z==='bow'?a.state.side:z.endsWith('-l')?-1:1;
         if(side!==a.state.side){a.emit('other-side',{side});return true}
-        if(a.state.slide<.13&&pulse(a,'repeat',3,10.55))note(a,'ribbon');
-        else a.emit('other-side',{side});
+        if(a.state.slide<.13&&pulse(a,'repeat',3,11.02)){
+          const {slide,grasp,tug,face}=a.state;
+          a.state.from={slide,grasp,tug,face};note(a,'ribbon');
+        }else a.emit('other-side',{side});
       }
       return true;
     }

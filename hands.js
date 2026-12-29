@@ -45,7 +45,7 @@ window.makeHands=S=>{
         vec3 n=normalize(N);
         float light=dot(n,normalize(vec3(-.67,.67,.55)));
         float rim=pow(max(0.,dot(n,normalize(vec3(-.73,.67,-.02)))),2.);
-        float contour=(1.-smoothstep(.065,.307,n.z));
+        float contour=1.-smoothstep(.046,.254,n.z);
         vec3 shade=mix(vec3(.497,.189,.162),vec3(.975,.49,.396),smoothstep(-.85,.09,light));
         shade=mix(shade,vec3(1.,.725,.579),smoothstep(.06,.825,light));
         shade*=tint;
@@ -69,14 +69,15 @@ window.makeHands=S=>{
           // The palm has soft thenar and hypothenar pads.
           float heel=fleck(p,vec2(-98.,-26.),vec2(28.,24.));
           float hollow=fleck(p,vec2(-60.,2.),vec2(31.,23.));
-          float crease=fall((p.x+50.+p.y*.18-.006*p.y*p.y)/1.8)*fall((p.y-15.)/25.);
-          crease+=fall((p.y+14.-.009*(p.x+83.)*(p.x+83.)-.25*(p.x+83.))/2.2)*fall((p.x+86.)/28.);
+          float crease=.89*fall((p.x+48.5+p.y*.117-.005*p.y*p.y)/1.69)*fall((p.y-16.)/26.);
+          float thumbArc=p.y+10.+.011*(p.x+82.)*(p.x+82.)-.17*(p.x+82.);
+          crease+=.84*fall(thumbArc/1.96)*fall((p.x+91.)/24.);
           // The folds across the palm and the long arc around the thumb
           // stay soft but legible at the scale of the homepage.
-          float curved=p.x+69.-.33*p.y-.004*p.y*p.y;
-          crease+=fall(curved/1.92)*fall((p.y+6.)/31.);
+          float curved=p.x+62.+.117*p.y+.004*p.y*p.y;
+          crease+=.811*fall(curved/1.73)*fall((p.y+9.)/29.);
           float outer=fleck(p,vec2(-91.,30.),vec2(28.,14.));
-          shade*=1.-palmar*(.32*heel+.84*hollow+.76*crease+.45*outer)*vec3(.068,.236,.186);
+          shade*=1.-palmar*(.32*heel+.64*hollow+.637*crease+.45*outer)*vec3(.068,.236,.186);
           shade+=palmar*(heel+outer*.6)*vec3(.083,.033,.018);
           shade+=palmar*.046*fall((curved-3.5)/2.18)*fall((p.y+6.)/31.);
           shade+=front*.05*fall((p.x+110.)/24.)*fall((p.y-56.)/22.);
@@ -105,20 +106,32 @@ window.makeHands=S=>{
           shade=mix(shade,shade*vec3(.92,.68,.73),.52*smoothstep(.6,.96,t));
           shade=mix(atWeb,shade,smoothstep(1.5,2.,anatomy.z)*smoothstep(.22,.297,t));
         }else{
+          // Soft reflected light along the radius, and a second,
+          // cooler half-tone along the ulnar ridge. The two tendons
+          // fade out before the fleshy portion of the forearm.
           float d=cos(6.283185*mapUV.x);
-          float longLight=.10*fall((d+.28+.14*t)/.29)*fall((t-.48)/.42);
+          float s=sin(6.283185*mapUV.x);
+          float lengthwise=smoothstep(.002,.13,t)*(1.-smoothstep(.32,.52,t));
+          float plane=.42*d+.55*s+.21*sin(t*8.27);
+          float hollow=fall((plane-.32)/.154)*fall((t-.215)/.147);
+          shade*=1.-vec3(.057,.095,.069)*hollow*lengthwise;
+          float thread=fall((plane-.11)/.061)*fall((t-.212)/.169);
+          shade+=vec3(.065,.047,.034)*lengthwise*thread;
+          float longLight=.118*fall((d+.235+.20*t)/.275)*fall((t-.41)/.36);
           shade+=longLight*vec3(1.,.88,.81)*smoothstep(0.,.12,t);
-          shade*=1.-.147*smoothstep(.37,.93,t);
+          shade*=1.-.113*smoothstep(.37,.93,t);
           shade+=.068*vec3(1.,.93,.79)*smoothstep(.15,.73,t)*pow(rim,2.);
-          shade-=vec3(.048,.053,.038)*fall((t-.77)/.15)*fall((d-.81)/.34);
-          shade=mix(shade,shade*vec3(.99,.824,.771),.56*smoothstep(.64,.93,t));
+          shade-=vec3(.046,.051,.037)*fall((t-.58)/.137)*fall((d-.81)/.42);
+          shade=mix(shade,shade*vec3(.994,.806,.777),.56*fall((t-.65)/.22));
+          float tendon=fall((d+.57-.51*t)/.076)*fall((t-.142)/.128);
+          float carpal=fall((t-.045-.013*d-.011*s)/.009)*max(0.,-s);
+          shade+=(vec3(.044,.042,.032)*tendon-vec3(.075,.095,.068)*carpal)*smoothstep(0.,.024,t);
+          float silk=pow(max(0.,dot(n,normalize(vec3(-.917,.25,.35)))),6.);
+          shade+=vec3(.16,.119,.09)*silk*lengthwise;
+          shade*=1.-smoothstep(.006,.199,t)*fall((n.z-.22)/.152)*vec3(.061,.097,.106);
         }
-        shade=mix(shade,vec3(.31,.059,.053),contour*.83);
+        shade=mix(shade,vec3(.34,.072,.053),contour*.73);
         shade=mix(shade,vec3(1.,.973,.815),.696*rim);
-        if(anatomy.z<-.5){
-          vec3 warmth=mix(vec3(.588,.216,.195),vec3(.899,.475,.388),smoothstep(-.42,.79,light));
-          shade=mix(warmth,shade,.19+.43*smoothstep(.39,.89,t));
-        }
         gl_FragColor=vec4(shade,1.);
         #include <colorspace_fragment>
       }`
@@ -150,8 +163,13 @@ window.makeHands=S=>{
     const center=new T.CatmullRomCurve3(nodes.map(a=>P(...a)),false,'catmullrom',.5);
     const profile=new T.CatmullRomCurve3(nodes.map(a=>new T.Vector3(a[3],a[4]||a[3],a[5]??0)),false,'catmullrom',.5);
     const rows=[],z=new T.Vector3(0,0,1);
+    // Span the bend of a joint with several edge loops. A tangent
+    // taken at one sample can reverse the inner wall of a curled finger.
+    const path=center.getPoints(n);
     for(let j=0;j<=n;j++){
-      const t=j/n,o=center.getPoint(t),direction=center.getTangent(t);
+      const t=j/n,o=path[j];
+      const h=j>20?max(1,5-Math.floor((j-19)/2)):5;
+      const direction=path[min(n,j+h)].clone().sub(path[max(0,j-h)]).normalize();
       const v=direction.clone().cross(z).normalize();
       z.copy(v).cross(direction).normalize();
       const r=profile.getPoint(t);
@@ -175,9 +193,9 @@ window.makeHands=S=>{
     restCheek:[[-0.116,0.083,0.184,0.13,0.11],[-0.07,0.153,0.18,0.122,0.057],[-0.026,0.218,0.237,0.138,-0.034],[0.003,0.257,0.31,0.215,-0.089]],
     stemPin:[[-0.049,0.255,0.76,0.7,0.016],[-0.013,0.445,1.16,0.73,0.035],[0.005,0.558,1.19,0.869,-0.02],[0.025,0.65,1.17,0.68,-0.096]],
     vial:[[-0.061,0.34,0.676,0.474,0.129],[-0.034,0.384,0.633,0.487,0.041],[0.002,0.333,0.677,0.474,-0.059],[0.077,0.24,0.58,0.459,-0.118]],
-    ribbonPin:[[-0.094,0.154,0.73,0.54,0.157],[-0.052,0.229,0.654,0.45,0.05],[-0.015,0.322,0.728,0.42,-0.065],[0.068,0.383,0.748,0.482,-0.081]],
+    ribbonPin:[[-.103,.162,.635,.369,.14],[-.041,.176,.427,.213,.061],[.015,.251,.526,.28,-.038],[.087,.349,.588,.297,-.089]],
     spread:[[-0.221,-0.002,0.116,0.084,0.043],[-0.067,-0.035,0.125,0.103,0.023],[0.071,0.029,0.174,0.124,-0.041],[0.218,0.11,0.248,0.136,-0.087]],
-    support:[[-0.079,0.117,0.286,0.169,0.11],[-0.048,0.15,0.268,0.188,0.071],[0.013,0.202,0.333,0.21,-0.048],[0.134,0.271,0.399,0.234,-0.13]],
+    support:[[-.111,.055,.198,.08,.08],[-.038,.023,.238,.122,.025],[.045,.058,.217,.132,-.057],[.166,.098,.202,.118,-.099]],
     easeOut:[[-0.123,0.162,0.414,0.266,0.157],[-0.054,0.262,0.583,0.294,0.048],[-0.002,0.358,0.664,0.31,-0.051],[0.077,0.435,0.739,0.334,-0.084]],
     fanHold:[[-0.16,0.164,1.12,0.85,0.14],[-0.057,0.36,1.29,0.86,0.053],[0.016,0.5,1.3,0.81,-0.048],[0.08,0.56,1.28,0.78,-0.079]],
     dial:[[-0.084,0.278,0.954,0.662,0.13],[-0.066,0.404,1.062,0.748,0.032],[-0.032,0.474,1.184,0.872,-0.047],[0.009,0.559,1.199,0.931,-0.112]],
@@ -253,7 +271,51 @@ window.makeHands=S=>{
     const up=wide.clone().cross(tangent).normalize();
     return {wrist,tangent,wide,up};
   }
-  const sides=64,wRadius=36.7,zRadius=28.8;
+  // The wrist contour is shared with the forearm. Palm width and palm
+  // depth are independent of it, as are the five fingertip contacts.
+  const sides=64,wRadius=30.7,zRadius=22.35;
+
+  // All grips share the same edge loops. Relax just the saddle of
+  // each web and the thumb base on the quad graph, before triangulation.
+  // Leave the contact pads, finger tips, nails and wrist ring pinned.
+  let webStencil;
+  function fairWebs(position,graph,ranges,palmRows){
+    if(!webStencil){
+      webStencil=[];
+      const weights=new Float32Array(ranges[0][0]);
+      palmRows.forEach((loop,v)=>loop.forEach((id,u)=>{
+        if(id<0)return;
+        const thumb=u>=29&&u<=45?clamp((v-1)/2):0;
+        weights[id]=max(thumb,clamp((v-16)/4));
+      }));
+      for(let i=0;i<graph.length;i++){
+        if(!graph[i])continue;
+        let w=0;
+        if(i<ranges[0][0]){
+          w=weights[i];
+        }else{
+          const k=ranges.findIndex(range=>i<range[1]);
+          const row=Math.floor((i-ranges[k][0])/(k<4?16:48));
+          w=k<4?clamp(1-row/(k===3?7:5)):clamp(2-row/10);
+        }
+        if(w>0)webStencil.push([i*3,.61*w,Array.from(graph[i],j=>3*j)]);
+      }
+    }
+    const tmp=new Float32Array(position.length);
+    for(let n=0;n<10;n++){
+      for(const [i,w,adj] of webStencil){
+        let x=0,y=0,z=0;
+        for(const j of adj){x+=position[j];y+=position[j+1];z+=position[j+2]}
+        const t=w/adj.length;
+        tmp[i]=position[i]*(1-w)+x*t;
+        tmp[i+1]=position[i+1]*(1-w)+y*t;
+        tmp[i+2]=position[i+2]*(1-w)+z*t;
+      }
+      for(const [i] of webStencil){
+        position[i]=tmp[i];position[i+1]=tmp[i+1];position[i+2]=tmp[i+2];
+      }
+    }
+  }
 
   function joinDigits(hand,specs,shape){
     const positions=[],index=[],uv=[],colors=[],regions=[],ranges=[];
@@ -262,17 +324,36 @@ window.makeHands=S=>{
       colors.push(1,1-.184*warm,1-.196*warm);
       return regions.length-1;
     };
-    function bridge(a,b,row=0){
+    // One 48-edge ring for the thumb root on every pose. Include the
+    // radial edge of the dorsal surface so the first web is a round saddle.
+    const heel=3,web=16,radialEdge=31,thenarEdge=42;
+    const graph=webStencil?null:[];
+    function link(i,j){
+      (graph[i]??=new Set()).add(j);
+      (graph[j]??=new Set()).add(i);
+    }
+    function bridge(a,b,row=0,webCorner=-1){
       for(let i=0;i<a.length;i++){
-        if(row>4&&row<=14&&i>=32&&i<46)continue;
+        if(row>heel&&row<=web&&i>=radialEdge&&i<thenarEdge)continue;
         const l=(i+1)%a.length;
-        index.push(a[i],b[i],a[l],b[i],b[l],a[l]);
+        if(graph){link(a[i],a[l]);link(a[i],b[i]);link(b[i],b[l]);link(b[l],a[l])}
+        if(i===webCorner){
+          index.push(a[i],b[i],b[l],a[i],b[l],a[l]);
+        }else index.push(a[i],b[i],a[l],b[i],b[l],a[l]);
       }
     }
     function onFinger(f,t,i){
       const {o,v,z,rx,rz}=specs[f].rows[t];
       const a=i*PI/8;
-      return o.clone().add(specs[f].pivot.position).addScaledVector(v,cos(a)*rx).addScaledVector(z,sin(a)*rz);
+      const p=o.clone().add(specs[f].pivot.position).addScaledVector(v,cos(a)*rx).addScaledVector(z,sin(a)*rz);
+      // Round the fifth metacarpal away from the fourth at the deep
+      // corner of the web. The distal two phalanges stay on their grip.
+      if(f===3){
+        const sweep=smooth(.048,.247,-grips[shape][3][0]);
+        const w=1-smooth(8,19,t);
+        p.x+=(5.4+1.95*sweep)*w;p.y-=(3.39+5.04*sweep)*w;
+      }
+      return p;
     }
     const rootRow=6;
     function split(i){
@@ -296,8 +377,8 @@ window.makeHands=S=>{
       const first=wrist.clone().addScaledVector(wide,wRadius*c).addScaledVector(up,zRadius*s);
       const end=split(i);
       const height=Math.sign(s)*sqrt(max(0,1-f*f));
-      const root=P(-28-18*f*f-6.4*f,51*f,-2-9*f*f);
-      root.z+=height*(s<0?22:18);
+      const root=P(-28-18*f*f-6.4*f,48.3*f,-1.6-7.8*f*f);
+      root.z+=height*(s<0?19.7:16.8);
       const edge=end.clone().lerp(root,.54);
       edge.z+=2.1*height;
       // The ulnar edge is a short curve, the radial edge much longer.
@@ -305,7 +386,7 @@ window.makeHands=S=>{
       // reverse the curve at the heel and create a spike in the silhouette.
       const run=first.distanceTo(root);
       const a1=first.clone().addScaledVector(tangent,run*.38);
-      const b1=root.clone().add(P(-min(41,run*.344),5*c,-.082*run+9*s));
+      const b1=root.clone().add(P(-min(41,run*.344),3.6*c,-.067*run+7*s));
       const heel=new T.CubicBezierCurve3(first,a1,b1,root);
       const ra=root.clone().add(root.clone().sub(b1).multiplyScalar(.237));
       const reach=new T.CubicBezierCurve3(root,ra,edge,end);
@@ -313,21 +394,23 @@ window.makeHands=S=>{
         if(t>=.768)return reach.getPoint((t-.768)/.232);
         const u=t/.768,h=sin(u*PI)**2;
         const p=heel.getPoint(u);
-        p.y-=h*(3.76*c-2.4*max(0,-c));
-        p.z+=h*(s*(s>0?5:8)-9*max(0,-c)*max(0,-s));
+        p.y-=h*(1.67*c-1.56*max(0,-c));
+        p.z+=h*(s*(s>0?3.2:5.9)-7*max(0,-c)*max(0,-s));
         return p;
       }};
     });
 
+    const palmRows=[];
     let ring;
     for(let j=0;j<=n;j++){
       const t=j/n,top=[];
       for(let i=0;i<sides;i++){
+        if(j>heel&&j<web&&i>radialEdge&&i<thenarEdge){top.push(-1);continue}
         if(j===n&&i>32&&i%8===0){top.push(top[64-i]);continue}
         top.push(node(paths[i].getPoint(t),i/64,t===1?.2:t,1,.14*smooth(.44,.97,t)));
       }
       if(ring)bridge(ring,top,j);
-      ring=top;
+      palmRows.push(top);ring=top;
     }
     for(let f=0;f<4;f++){
       const start=regions.length;
@@ -339,7 +422,11 @@ window.makeHands=S=>{
           const p=onFinger(f,k,i);
           return node(p,i/16,t,2,mix(.14,specs[f].rows[k].warm,smooth(.2,.36,t)));
         });
-        bridge(ringA,ringB);ringA=ringB;
+        // The ulnar two fingers fan out from the cupped palm. Use
+        // the other diagonal on the inside of their second loop to
+        // avoid creasing the saddle as the fingers close.
+        bridge(ringA,ringB,0,k===rootRow+2&&f>=2?7:-1);
+        ringA=ringB;
       }
       for(let k=1;k<15;k++)index.push(ringA[0],ringA[k+1],ringA[k]);
       ranges.push([start,regions.length]);
@@ -350,14 +437,14 @@ window.makeHands=S=>{
     {
       const start=regions.length,desc=specs[4];
       const border=[];
-      for(let i=32;i<46;i++)border.push(4*64+i);
-      for(let j=4;j<14;j++)border.push(j*64+46);
-      for(let i=46;i>32;i--)border.push(14*64+i);
-      for(let j=14;j>4;j--)border.push(j*64+32);
+      for(let i=radialEdge;i<thenarEdge;i++)border.push(palmRows[heel][i]);
+      for(let j=heel;j<web;j++)border.push(palmRows[j][thenarEdge]);
+      for(let i=thenarEdge;i>radialEdge;i--)border.push(palmRows[web][i]);
+      for(let j=web;j>heel;j--)border.push(palmRows[j][radialEdge]);
       const count=border.length;
       const rim=border.map(i=>P().fromArray(positions,3*i));
       const mean=rim.reduce((v,p)=>v.add(p),P()).divideScalar(count);
-      const knuckle=10,bone=desc.rows[knuckle];
+      const knuckle=12,bone=desc.rows[knuckle];
       const axis=desc.rows[knuckle+1].o.clone().sub(desc.rows[knuckle-1].o).normalize();
       let vx=0,vy=0;
       const delta=2*PI/count;
@@ -373,10 +460,11 @@ window.makeHands=S=>{
       }
       const curves=rim.map((p,i)=>{
         const edge=thumbPoint(knuckle,i);
-        const shoulder=p.clone().lerp(mean,.31);
-        shoulder.z-=8;
-        const base=edge.clone().addScaledVector(axis,-min(18,.39*p.distanceTo(edge)));
-        return new T.CubicBezierCurve3(p,shoulder,base,edge);
+        const reach=p.distanceTo(edge);
+        const start=p.clone().lerp(mean,.167);
+        start.z-=min(8,.25*reach);
+        const base=edge.clone().addScaledVector(axis,-min(17,.33*reach));
+        return new T.CubicBezierCurve3(p,start,base,edge);
       });
       let previous=border;
       for(let k=1;k<=30;k++){
@@ -393,6 +481,7 @@ window.makeHands=S=>{
       ranges.push([start,regions.length]);
     }
 
+    fairWebs(positions,graph,ranges,palmRows);
     const g=new T.BufferGeometry();
     for(const [key,data,count] of [['position',positions,3],['uv',uv,2],['color',colors,3],['region',regions,1]])
       g.setAttribute(key,new T.Float32BufferAttribute(data,count));
@@ -413,7 +502,7 @@ window.makeHands=S=>{
       const tangent=rows[j+2].o.clone().sub(rows[j-3].o).normalize();
       const dorsal=up.clone().applyAxisAngle(tangent,roll);
       const nailCenter=bed.clone().addScaledVector(dorsal,rz-1.07).addScaledVector(tangent,-.65);
-      const n=ball(pivot,name+' nail',...coord(nailCenter),10.1*breadth,6.19*breadth,2.14,nail);
+      const n=ball(pivot,name+' nail',...coord(nailCenter),9.84*breadth,6.04*breadth,1.94,nail);
       const axis=dorsal.clone().cross(tangent).normalize();
       n.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(tangent,axis,tangent.clone().cross(axis)));
       ball(n,'Pearl highlight',.22,-.17,.904,.29,.103,.061,milk);
@@ -440,10 +529,10 @@ window.makeHands=S=>{
       const route=[
         [x,y,z,15.85,14.3,.26],
         [...at(.086,0,0),15.4,14,.21],
-        [...at(.168,0,0),14.35,13.15,.13],
-        [...at(.316,0,0),13.19,12.4,.13],
-        [...at(.434,0,0),13.87,12.91,.42],
-        [...at(.46,.143,0),12.24,11.66,.1],
+        [...at(.168,0,0),13.56,12.76,.13],
+        [...at(.316,0,0),12.31,11.84,.13],
+        [...at(.434,0,0),13.21,12.14,.38],
+        [...at(.46,.143,0),11.81,11.1,.1],
         [...at(.46,.277,0),11.75,11.23,.38],
         [...at(.46,.306,.061),11.19,10.69,.28],
         [...at(.46,.306,.134),10.66,9.96,.29],
@@ -454,11 +543,11 @@ window.makeHands=S=>{
       const open=['gather','point','float','restCheek','stemPin','ribbonPin','support','easeOut','fanHold','vial','dial','spread','scratch','hold','hello','ease','bowl','reach','trace','penGrip','blotter','stem'].includes(shape);
       {
         for(let i=2;i<route.length;i++){
-          const r=mix(1,open?.826:.93,smooth(1,6,i));
-          route[i][3]*=r;route[i][4]*=sqrt(r);
+          const r=mix(1,open?.78:.906,smooth(1,6,i));
+          route[i][3]*=r;route[i][4]*=open?pow(r,.728):sqrt(r);
         }
       }
-      specs.push(digit(fingers[j],route,w,open?w*.908:w,roll));
+      specs.push(digit(fingers[j],route,w,open?w*.852:w*.98,roll));
     }
     // Opposition. The thumb wraps round the fore-edge or rests on a handle.
     // Its heel is embedded in the thenar pad. All shapes have the same root,
@@ -470,20 +559,20 @@ window.makeHands=S=>{
       restCheek:[[-97,-5,-31],[-90,-29,-41],[-74,-50,-46],[-49,-57,-50],[-30,-57,-57],[-10,-53,-57]],
       stemPin:[[-94,-2,-34],[-78,-20,-53],[-57,-33,-61],[-25,-47,-68],[2,-49,-68],[19,-48,-64]],
       vial:[[-91,-4,-39],[-88,-23,-62],[-79,-35,-95],[-60,-39,-125],[-40,-37,-141],[-19,-38,-144]],
-      ribbonPin:[[-96,-4,-31],[-78,-24,-51],[-57,-38,-64],[-27,-45,-72],[-2,-48,-72],[19,-45,-69]],
-      spread:[[-98,-5,-30],[-93,-33,-32],[-83,-61,-30],[-69,-82,-25],[-47,-102,-23],[-29,-110,-21]],
-      support:[[-94,-3,-34],[-87,-31,-43],[-71,-53,-52],[-50,-70,-57],[-26,-76,-60],[-12,-77,-59]],
+      ribbonPin:[[-95,-4,-32],[-76,-24,-46],[-50,-40,-63],[-21,-50,-77],[6,-53,-79],[31,-51,-71]],
+      spread:[[-98,-5,-30],[-88,-32,-32],[-74,-60,-30],[-57,-79,-27],[-36,-92,-25],[-19,-100,-24]],
+      support:[[-92,-5,-30],[-83,-29,-38],[-72,-50,-48],[-52,-65,-58],[-32,-71,-64],[-18,-74,-62]],
       easeOut:[[-95,-6,-32],[-85,-26,-44],[-72,-44,-57],[-49,-54,-64],[-24,-60,-66],[-6,-59,-64]],
       fanHold:[[-98,-3,-35],[-82,-21,-54],[-62,-39,-64],[-28,-53,-69],[-5,-59,-67],[16,-62,-64]],
       dial:[[-94,-3,-34],[-79,-24,-59],[-57,-42,-75],[-27,-48,-84],[-3,-48,-85],[14,-46,-81]],
-      hello:[[-101,-3,-24],[-95,-34,-31],[-89,-58,-25],[-74,-83,-23],[-53,-102,-20],[-39,-109,-18]],
+      hello:[[-101,-3,-24],[-88,-34,-31],[-75,-59,-27],[-57,-79,-23],[-35,-93,-22],[-19,-101,-17]],
       ease:[[-92,-3,-34],[-85,-28,-43],[-75,-52,-48],[-52,-67,-44],[-26,-76,-36],[-12,-79,-34]],
       bowl:[[-92,-4,-37],[-80,-28,-56],[-66,-50,-67],[-43,-66,-73],[-18,-75,-71],[-4,-77,-68]],
       reach:[[-94,-5,-38],[-79,-25,-59],[-61,-37,-71],[-38,-48,-74],[-17,-51,-65],[-5,-51,-60]],
       trace:[[-94,-5,-38],[-79,-25,-59],[-61,-37,-71],[-38,-48,-74],[-17,-51,-65],[-5,-51,-60]],
       stem:[[-94,-2,-34],[-78,-20,-54],[-57,-34,-66],[-25,-47,-74],[3,-51,-74],[19,-51,-72]],
       penGrip:[[-94,0,-36],[-76.82,-21.034,-57.528],[-53.777,-39.112,-71.616],[-20.675,-49.45,-79.243],[7.081,-50.129,-78.643],[23.222,-53.028,-76.301]],
-      blotter:[[-96,-4,-29],[-85,-25,-25],[-70,-47,-22],[-48,-65,-24],[-31,-78,-26],[-15,-81,-28]],
+      blotter:[[-96,-4,-29],[-85,-25,-32],[-70,-47,-34],[-48,-65,-31],[-31,-78,-26],[-15,-81,-28]],
       margin:[[-91,-7,-46],[-80,-27,-73],[-61,-41,-83],[-31,-49,-86],[0,-47,-83],[17,-44,-77]],
       binding:[[-98,-2,-51],[-89,-24,-69],[-77,-41,-76],[-46,-55,-76],[-16,-64,-68],[5,-65,-63]],
       turn:[[-86,-5,-52],[-62,-29,-59],[-42,-42,-60],[-15,-51,-57],[10,-52,-51],[19,-51,-46]],
@@ -493,7 +582,7 @@ window.makeHands=S=>{
       edgeGrip:[[-91,-6,-28],[-76,-23,-43],[-54,-34,-50],[-27,-43,-51],[0,-53,-46],[15,-59,-43]],
       resting:[[-92,7,-26],[-81,-21,-42],[-65,-38,-55],[-44,-48,-65],[-26,-51,-78],[-17,-51,-87]],
       cradle:[[-93,-1,-52],[-80,-21,-76],[-60,-35,-90],[-36,-48,-99],[-12,-61,-103],[1,-66,-102]],
-      cup:[[-98,7,-46],[-74,-9,-65],[-51,-18,-76],[-25,-16,-79],[-10,-8,-72],[-5,3,-67]],
+      cup:[[-98,7,-46],[-74,-9,-65],[-52,-19,-77],[-28,-15,-76],[-13,-5,-72],[-5,3,-67]],
       kettle:[[-95,4,-51],[-78,-17,-66],[-62,-38,-71],[-39,-52,-72],[-20,-61,-64],[-12,-66,-57]],
       carafe:[[-91,-4,-48],[-74,-25,-63],[-59,-45,-68],[-37,-57,-68],[-11,-68,-61],[7,-74,-54]],
       hold:[[-93,-4,-48],[-84,-29,-61],[-66,-44,-74],[-47,-55,-89],[-29,-61,-106],[-24,-65,-116]],
@@ -505,10 +594,31 @@ window.makeHands=S=>{
       [...d,16,15.6,.24],[...d.map((x,i)=>mix(x,e[i],.58)),15.2,14.1,.14],
       [...e,13.8,12.7,.26],[...e.map((x,i)=>mix(x,f[i],.67)),9.6,8.67,.35],[...f,.36,.33,.37]
     ];
-    specs.push(digit('Thumb',thumb,.986,1.27,.35));
+    const delicate=['spread','hello','float','ribbonPin','support','easeOut','restCheek','ease'].includes(shape);
+    specs.push(digit('Thumb',thumb,delicate?.873:.948,delicate?1.061:1.183,.35));
     return {hand,specs,...joinDigits(hand,specs,shape)};
   }
 
+  // Sections run from the carpus to the olecranon. Store the two
+  // semi-axes separately. The bony wrist, lean distal shaft, flexor mass
+  // and elbow have quite different silhouettes in pronation and supination.
+  const forearm=[
+    [0,wRadius,zRadius],[.036,31.32,22.58],[.096,30.68,22.84],
+    [.21,32.31,25.74],[.36,36.06,30.85],[.53,42.9,38.52],
+    [.655,47.16,43.94],[.737,48.43,45.17],[.82,46.92,44.14],
+    [.926,41.61,39.56],[1,39.37,36.2]
+  ];
+  // Continuous-slope interpolation with the extrema clamped so a narrow
+  // wrist cannot acquire an extra ring when the elbow is deeply flexed.
+  function section(t,k){
+    const end=forearm.length-1;
+    let j=0;while(j<end-1&&forearm[j+1][0]<t)j++;
+    const a=forearm[max(0,j-1)],b=forearm[j],c=forearm[j+1],d=forearm[min(end,j+2)];
+    const span=c[0]-b[0],v=clamp((t-b[0])/span);
+    const p=(c[k]-b[k])*(b[k]-a[k])<=0?0:(c[k]-a[k])*span/(c[0]-a[0]);
+    const q=(d[k]-c[k])*(c[k]-b[k])<=0?0:(d[k]-b[k])*span/(d[0]-b[0]);
+    return mix(b[k],c[k],v*v*(3-2*v))+v*(1-v)*((1-v)*p-v*q);
+  }
   function makeArm(side){
     const mount=joint(table,side<0?'Right arm':'Left arm');
     const palm=joint(mount,'Carpus');
@@ -523,6 +633,11 @@ window.makeHands=S=>{
       return tube;
     }
     const limbMesh=sweep(mount,'Continuous forearm',limbRows,skin);
+    // End the sweep inside the covered part of the arm. One small
+    // terminal ring and a cap replace the stacked rings on the axis.
+    const last=limbRows*(span+1),triangles=Array.from(limbMesh.geometry.index.array);
+    for(let i=1;i<span-1;i++)triangles.push(last,last+i+1,last+i);
+    limbMesh.geometry.setIndex(triangles);
 
     const ox=P(),oy=P(),axis=P(),vec=P(),curve=new T.CubicBezierCurve3();
     const direction=P(),basePoint=P(),unit=P(0,1,0);
@@ -536,73 +651,154 @@ window.makeHands=S=>{
       }
       norm.needsUpdate=true;
     }
-    // A short portion of the upper arm is exposed below the lighter
-    // sleeves. The proximal end stays tucked inside the moving sleeve.
-    const flex=sweep(mount,'Elbow crease',20,skin);
-    region(flex.geometry,-1);
-    const georgette=mat(0xedd5bb,.65,.07);
+    // A separate upper sleeve for the seated and over-shoulder poses.
+    // Exposed skin always uses the continuous wrist-to-upper-arm sweep.
+    const flex=sweep(mount,'Upper sleeve',20,skin);
     // The cap is cut around the actual turn of the upper arm. A gathered
     // edge closes onto the bicep with a second, narrower band of piping.
-    const capSleeve=sweep(mount,'Sleeve cap',23,georgette);
-    const piping=sweep(mount,'Sleeve piping',4,georgette);
-    const capFront=P(),capSide=P(),capDir=P();
     const matching=flat(0xffffff,{side:T.DoubleSide,vertexColors:true}),lace=mat(0xffedda,.6,.08);
+    matching.customProgramCacheKey=()=> 'sleeve-lining';
+    matching.onBeforeCompile=s=>{
+      s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+        // The underside is a quieter reflection of dyed silk.
+        if(!gl_FrontFacing){
+          vec3 dye=outgoingLight;
+          outgoingLight=mix(dye,dye*vec3(.53,.416,.45)+vec3(.161,.092,.083),.81);
+        }
+        #include <opaque_fragment>
+      `);
+    };
+    const capSleeve=sweep(mount,'Sleeve cap',36,matching);
+    const piping=sweep(mount,'Sleeve piping',4,lace);
+    const capFront=P(),capSide=P(),capDir=P();
+    // Texture rails for the silk bell, organza flounce and star cape.
+    // Keep the embroidery and the curved binding at the open end.
+    const flounces={
+      pearl:[[432,38,651],[415,72,758],[398,76,883],[392,85,991],[389,95,1110],[385,100,1161]],
+      moon:[[428,42,657],[414,60,739],[398,79,824],[379,89,893],[371,101,968],[371,111,1027]],
+      celeste:[[429,28,652],[408,56,703],[389,72,757],[363,84,812],[351,84,868],[344,82,923]]
+    };
+    const jacketToDesk=new T.Matrix4(),capGuide=P();
+    function bell(A,E,style){
+      jacketToDesk.copy(table.matrixWorld).invert().multiply(S.frame.matrixWorld);
+      const rails=flounces[style],right=side>0;
+      const pipe=style!=='moon',bias=style==='celeste'?.58:style==='moon'?.66:.718;
+      const d=capDir.copy(E).sub(A).normalize();
+      capFront.copy(d).cross(P(0,0,1)).normalize();
+      capSide.copy(capFront).cross(d).normalize();
+      const silk=style==='pearl';
+      const forward=smooth(78,204,abs(E.x-A.x));
+      const tuck=right?(1-forward):0;
+      const pipingTint=style==='celeste'?0xe1bd74:style==='moon'?0xe6def6:0xffe6c6;
+      lace.color.set(pipingTint);
+      const W=carpal.position,ux=W.x-E.x,uy=W.y-E.y,uz=W.z-E.z,den=max(1,ux*ux+uy*uy);
+      for(const [item,rows] of [[capSleeve,36],[piping,4]]){
+        const edge=item===piping;
+        item.material=edge?lace:matching;
+        const g=item.geometry,p=g.attributes.position;
+        for(let j=0;j<=rows;j++){
+          const v=j/rows,t=edge?mix(.987,1.002,v):v;
+          const h=min(t,1)*(rails.length-1),q=min(rails.length-2,Math.floor(h));
+          const l=rails[q],r=rails[q+1],f=h-q;
+          const mid=mix(l[0],r[0],f),spread=mix(l[1],r[1],f),y=mix(l[2],r[2],f);
+          const upper=mix(-.16,bias,t),flare=smooth(.22,1,t);
+          const crown=sqrt(max(0,1-max(0,1-t/.291)**2));
+          basePoint.lerpVectors(A,E,upper);
+          basePoint.z-=77*(1-smooth(.08,.53,t));
+          for(let i=0;i<=span;i++){
+            const [c,s]=radial[i],a=PI*2*i/span,sideU=right?c:-c;
+            const drape=flare*(.5-.5*s);
+            const fold=sin(6*a+1.28*t)+.41*sin(12*a-1.3*t)+.21*cos(17*a+4*t);
+            const indent=(6.24*fold+4*sin(4*a+7*t))*flare;
+            const waves=sin(5*a+2.9*t)+.55*cos(3*a-3*t);
+            const width=91+7*sin(PI*t)+(silk?11:17)*flare+4*drape-12*tuck;
+            const hem=edge?(pipe?1.48:2.4)+1.07*sin(PI*v):0;
+            const radius=crown*(width+indent+hem-22*tuck*smooth(-.25,.83,c));
+            vec.copy(basePoint).addScaledVector(capFront,radius*c).addScaledVector(capSide,radius*.84*s);
+            vec.y-=drape*(silk?96:73)+6*flare;
+            vec.addScaledVector(capDir,flare*(13*waves+7*fold));
+            // Start on the actual shoulder. The cap takes over only
+            // below the deltoid, preserving the bodice and its straps.
+            if(t<.72){
+              const seated=1-smooth(.094,.72,t);
+              // The high end narrows inside the shoulder. A constant cross
+              // section here leaves an exposed triangular corner at rest.
+              capGuide.set(right?948-42*c*crown:mid+spread*sideU,-(right?741+224*t:y),
+                88+78*s*crown-(right?142:66)*(1-smooth(.04,.46,t))).applyMatrix4(jacketToDesk);
+              vec.lerp(capGuide,seated);
+            }
+            vec.x+=tuck*(11+(18+11*c)*(1-smooth(.58,1,t)))*smooth(.035,.525,t);
+            vec.z-=tuck*(82+32*c)*(1-smooth(.45,.79,t));
+            const bx=vec.x-E.x,by=vec.y-E.y,u=clamp((bx*ux+by*uy)/den);
+            const distance=sqrt((bx-ux*u)**2+(by-uy*u)**2);
+            vec.z-=max(0,vec.z-E.z-uz*u+47)*(1-smooth(42,94,distance));
+            const k=j*(span+1)+i;
+            p.setXYZ(k,vec.x,vec.y,vec.z);
+            const vHem=style==='moon'?sideU*25+6*sin(8*sideU):style==='celeste'?-sideU*10:sideU*9-12*(sideU**2);
+            g.attributes.uv.setXY(k,(mid+spread*sideU)/1254,1-(y+vHem*flare)/1254);
+            const shade=smooth(.62,1,t)*(.12+.13*smooth(-.66,.8,-s));
+            const inside=.162*(1-smooth(28,132,distance))*smooth(.34,.85,t);
+            const tone=.953+.081*s+.036*c+.067*fold*flare+.075*waves*flare-.208*drape-.56*shade-inside;
+            g.attributes.color.setXYZ(k,tone,tone*(.993-.076*drape),tone*(.99-.034*drape));
+          }
+        }
+        p.needsUpdate=g.attributes.uv.needsUpdate=g.attributes.color.needsUpdate=true;
+        g.computeVertexNormals();seam(g);
+      }
+    }
     function tailorCap(A,E,style,front){
       const suit=patterns[style]||patterns.knit;
       const sleeve=suit.sleeves[+(side>0)];
       const map=S.frame.getObjectByName('Tailored bodice '+style)?.material.map;
       if(matching.map!==map){matching.map=map;matching.needsUpdate=true}
-      lace.color.set(suit.cuffs[1]);
-      const l=front?(suit.drape?.68:.59):style==='pearl'?.55:style==='moon'?.47:style==='rose'?.62:style==='jade'?.52:.42;
+      if(front)return bell(A,E,style);
+      const l=style==='pearl'?.55:style==='moon'?.47:style==='rose'?.62:style==='jade'?.52:.42;
       capDir.copy(E).sub(A).normalize();
       capFront.copy(capDir).cross(P(0,0,1)).normalize();
       capSide.copy(capFront).cross(capDir).normalize();
-      for(const [item,rows] of [[capSleeve,23],[piping,4]]){
+      for(const [item,rows] of [[capSleeve,36],[piping,4]]){
         const geom=item.geometry,points=geom.attributes.position;
-        item.material=item===capSleeve?matching:front?lace:S.views.edging;
+        item.material=item===capSleeve?matching:S.views.edging;
         for(let j=0;j<=rows;j++){
           const v=j/rows;
           const edge=item===piping;
           const t=edge?mix(.938,1.005,v):v;
-          const f=front?mix(.012,l,t):mix(-.193,l,t);
+          const f=mix(-.193,l,t);
           const globe=sqrt(1-max(0,1-t/.267)**2);
           const cuff=edge?5.5+sin(PI*v)*2:0;
           basePoint.lerpVectors(A,E,f);
-          if(front)basePoint.z-=64*(1-smooth(.14,.92,t));
           for(let i=0;i<=span;i++){
             const [c,s]=radial[i],a=2*PI*i/span;
             const fold=sin(12*a+.55*sin(3*a+t*6)+2*t);
             const pleat=4.5*fold+5*sin(5*a+t*4)+2.6*cos(17*a+t*8.76);
-            const r=globe*((front?91:108)-14*t+18*t**4+cuff+pleat*smooth(.04,1,t));
+            const r=globe*(108-14*t+18*t**4+cuff+pleat*smooth(.04,1,t));
             vec.copy(basePoint).addScaledVector(capFront,r*c).addScaledVector(capSide,r*s);
             vec.addScaledVector(capDir,(4*fold+8*cos(5*a))*smooth(.4,1,t));
             const index=j*(span+1)+i;
             points.setXYZ(index,vec.x,vec.y,vec.z);
-            const x=mix(sleeve[0],sleeve[1],t)-(front?.64:.43)*c*sleeve[3];
-            const y=front?726+t*231:mix(style==='nocturne'?834:762,(suit.opening?.[+(side>0)]||999)-28,t);
+            const x=mix(sleeve[0],sleeve[1],t)-.43*c*sleeve[3];
+            const y=mix(style==='nocturne'?834:762,(suit.opening?.[+(side>0)]||999)-28,t);
             geom.attributes.uv.setXY(index,x/1254,1-y/1254);
-            const luma=.932+.066*sin(13*a+1.55*t)+.021*cos(5*a+6*t)+.026*cos(a)+(front?0:.052*c-.038*s);
+            const luma=.932+.066*sin(13*a+1.55*t)+.021*cos(5*a+6*t)+.026*cos(a)+.052*c-.038*s;
             geom.attributes.color.setXYZ(index,luma,luma*.99,luma*.97);
           }
         }
         points.needsUpdate=geom.attributes.color.needsUpdate=geom.attributes.uv.needsUpdate=true;geom.computeVertexNormals();seam(geom);
       }
     }
-    function upperArm(A,E,bare,strength,thick=false,seated=false,turned=false){
-      const openings=patterns[readOutfit()]?.opening;
-      const lift=turned?1:openings?smooth(.03,.46,strength):1-smooth(1140,1230,-E.y);
-      flex.visible=bare&&lift>0;
-      capSleeve.visible=piping.visible=bare&&!thick;
-      if(capSleeve.visible)tailorCap(A,E,readOutfit(),!turned);
-      if(!thick)flex.visible=false;
+    function upperArm(A,E,long,seated,turned){
+      const style=readOutfit(),suit=patterns[style]||patterns.knit;
+      // Fitted sleeves move with the bodice. A draped opening needs its
+      // own underside, as does the far shoulder when seen from the back.
+      capSleeve.visible=piping.visible=!long&&(turned||!!flounces[style]);
+      if(capSleeve.visible)tailorCap(A,E,style,!turned);
+      const lift=turned?1:1-smooth(1140,1230,-E.y);
+      flex.visible=long&&(seated||turned)&&lift>0;
       if(!flex.visible)return;
       const g=flex.geometry,p=g.attributes.position;
-      const sleeve=(patterns[readOutfit()]||patterns.knit).sleeves[+(side>0)];
-      const draped=patterns[readOutfit()]?.elbow;
-      flex.material=thick?sleeveMat:draped&&!turned?georgette:skin;
-      if(draped)georgette.color.set(draped);
-      const origin=openings?.[+(side>0)]||(seated?(draped?1028:988):900);
-      const inset=turned?A.clone().lerp(E,-.182):P(...local(S.frame,sleeve[1],origin-76,thick?-8:30));
+      const sleeve=suit.sleeves[+(side>0)];
+      flex.material=sleeveMat;
+      const inset=turned?A.clone().lerp(E,-.182):P(...local(S.frame,sleeve[1],912,-8));
       const elbow=E.clone().lerp(A,.021);
       const d=elbow.clone().sub(inset).normalize();
       ox.copy(d).cross(P(0,0,1)).normalize();oy.copy(ox).cross(d).normalize();
@@ -613,11 +809,11 @@ window.makeHands=S=>{
         basePoint.z-=(turned?6:41)*sin(PI*t);
         basePoint.addScaledVector(d,54*sin(angle));
         const cap=turned?sqrt(max(0,1-(1-smooth(0,.17,t))**2)):smooth(0,.335,t);
-        const breadth=thick?98-22*t:draped&&!turned?72+14*sin(PI*t)-12*t:67-8*t;
-        const r=cos(angle)*(breadth+(turned?(thick?11:24)*(1-smooth(.13,.86,t)):0))*lift*cap;
+        const breadth=98-22*t;
+        const r=cos(angle)*(breadth+(turned?11*(1-smooth(.13,.86,t)):0))*lift*cap;
         for(let i=0;i<=span;i++){
           const [c,s]=radial[i];
-          const fold=thick||draped&&seated?1+.073*sin(11*t+c*3)*sin(12*PI*i/span)+.041*cos(t*21+s*5)+.025*sin(6*c+29*s+9*t):1;
+          const fold=1+.073*sin(11*t+c*3)*sin(12*PI*i/span)+.041*cos(t*21+s*5)+.025*sin(6*c+29*s+9*t);
           vec.copy(basePoint).addScaledVector(ox,r*c*fold).addScaledVector(oy,r*s*fold);
           p.setXYZ(j*(span+1)+i,vec.x,vec.y,vec.z);
         }
@@ -643,7 +839,7 @@ window.makeHands=S=>{
     }
     // Parallel-transport the forearm axes, starting with the wrist ring
     // shared with the blended hand even during fast changes of grip.
-    function alignArm(fit,scale,long,style,curl,rest,pole,shoulderAt,bendAt){
+    function alignArm(fit,scale,long,style,curl,rest,pole,turned,bendAt){
       cross.copy(table.matrixWorld).invert().multiply(mirror.matrixWorld);
       pageContact=!!rest?.book;
       if(pageContact){
@@ -653,10 +849,8 @@ window.makeHands=S=>{
       }
       const B=carpal.position,E=hinge.position,A=shoulder.position;
       B.copy(fit.wrist).applyMatrix4(cross);
-      const toward=fit.tangent.clone().negate().transformDirection(cross);
+      const toward=P();
       const right=side>0;
-      const sx=right?935:409, sy=737;
-      A.copy(P(...(shoulderAt||local(S.frame,sx,sy,94))));
       // Solve the elbow on the intersection circle of the upper-arm and
       // forearm spheres. The pole travels with the shoulder and opens a little
       // when carrying the kettle. No world-space elbow position is keyed.
@@ -706,30 +900,33 @@ window.makeHands=S=>{
       if(bendAt)E.copy(bendAt);
       const lifted=1-smooth(1136,1342,-B.y);
       const elbowLocal=P(...local(hinge,0,0,0,S.frame));
-      S.dressArm(side,elbowLocal,shoulderAt?0:lifted);
+      S.dressArm(side,elbowLocal,turned?0:lifted,P(...local(carpal,0,0,0,S.frame)));
       limbMesh.visible=true;
-      if(-B.y>1314&&!shoulderAt){
+      if(-B.y>1314&&!turned){
         armShape.visible=false;cuff.visible=false;limbMesh.visible=false;flex.visible=false;
         capSleeve.visible=piping.visible=false;
         return;
       }
       armShape.visible=long;cuff.visible=true;
 
-      upperArm(A,E,!long||!!rest||!!shoulderAt,lifted,!!(rest||shoulderAt)&&long,!!rest,!!shoulderAt);
+      upperArm(A,E,long,!!rest,!!turned);
       const dir=E.clone().sub(B).normalize();
       const len=B.distanceTo(E);
-      const tangent=min(len*.183,89);
+      const tangent=min(len*.213,97);
       curve.v0.copy(B);
-      // Carry the forearm silhouette right up to the wrist crease.
-      toward.lerp(dir,clamp(.19+.62*(1-dir.dot(toward)),.19,.92)).normalize();
+      // Reconstruct the frame from the actual blended wrist ellipse.
+      // Interpolating two tangents independently would shear the seam
+      // when rolling from a secure grip to an open, resting hand.
+      const pose=styles[which],position=pose.geometry.attributes.position;
+      ox.fromBufferAttribute(position,side<0?32:0).applyMatrix4(cross).sub(B).normalize();
+      axis.fromBufferAttribute(position,16).applyMatrix4(cross).sub(B).normalize();
+      toward.crossVectors(axis,ox).normalize();
       curve.v1.copy(B).addScaledVector(toward,tangent);
       curve.v3.copy(E);
       curve.v2.lerpVectors(E,B,.4);
       curve.v2.x+=side*9;curve.v2.z+=8;
-      const pose=styles[which],position=pose.geometry.attributes.position;
       const nearNormal=pose.geometry.attributes.normal;
-      const g=limbMesh.geometry,vertices=g.attributes.position;
-      axis.copy(fit.up).transformDirection(cross);
+      const g=limbMesh.geometry,vertices=g.attributes.position,light=g.attributes.color;
       // One continuous surface from the wrist through the olecranon to
       // the sleeve. Round the two bone axes with a tangent arc. Its outer
       // section stays full, while the inside of the elbow folds in.
@@ -739,18 +936,26 @@ window.makeHands=S=>{
       const inPlane=normalAxis.clone().cross(dir).normalize();
       const angle=dir.angleTo(high);
       const tangentHalf=Math.tan(min(3.125,angle)*.5);
-      const fillet=min(72,167/max(.001,tangentHalf));
+      const fillet=min(54,128/max(.001,tangentHalf));
       const entry=fillet*tangentHalf;
       const arc=E.clone().addScaledVector(dir,-entry).addScaledVector(inPlane,fillet);
-      const arcDir=dir.clone(),insideDir=P();
+      const arcDir=dir.clone(),insideDir=P(),hingeLine=P();
+      const visible=len-entry,distal=visible/(visible+.5*angle*fillet);
+      const covered=!!patterns[readOutfit()]?.drape;
+      const hemDepth={pearl:.371,moon:.398,celeste:.455,rose:.38,jade:.384,nocturne:.44,solstice:.315};
+      const outward=smooth(.116,.36,abs(high.x));
+      const under=turned?.75:(hemDepth[readOutfit()]??.52)+(covered?.151*outward:0);
+      const endArm=under+(covered?.136:.18);
+      const stop=(502*(endArm-.017)-entry)/(502-entry);
       if(!long){
         curve.v3.copy(E).addScaledVector(dir,-entry);
         curve.v2.copy(curve.v3).addScaledVector(dir,-.36*(len-entry));
       }
+      const flexion=smooth(.515,2.42,angle);
       for(let j=0;j<=limbRows;j++){
-        const f=min(1,j/rim),t=pow(f,1.34),cap=long?max(0,(j-rim)/(limbRows-rim))*PI/2:0;
-        const upper=max(0,(j-fold)/(limbRows-fold));
-        if(j<=rim){
+        const f=min(1,j/rim),t=pow(f,1.34),cap=long?max(0,(j-rim)/(limbRows-rim+.65))*PI/2:0;
+        const upper=long?0:max(0,(j-fold)/(limbRows-fold))*stop;
+        if(long||j<=rim){
           curve.getPoint(t,basePoint);curve.getTangent(t,direction);
         }else if(j<=fold){
           const turn=angle*(j-rim)/(fold-rim);
@@ -760,29 +965,53 @@ window.makeHands=S=>{
         }else{
           direction.copy(high);
           basePoint.copy(E).addScaledVector(high,mix(entry,502,upper));
-          if(!shoulderAt)basePoint.z-=42*sin(upper*PI);
+          if(!turned)basePoint.z-=(covered?12:23)*sin(upper*PI)+57*smooth(.21,.58,upper);
         }
         ox.copy(direction).cross(axis).normalize();oy.copy(ox).cross(direction).normalize();axis.copy(oy);
         // Blend into the inside of the cuff beyond the bare wrist. The
         // skin ring and hand remain identical at the visible seam. Leave
         // room for tight velvet as well as deep knit valleys at the elbow.
-        const inside=long?1-.24*smooth(37,73,t*len):1;
-        const shape=inside*mix(scale,.95,smooth(.01,.59,t));
-        const radius=shape*(wRadius+21*smooth(.022,.636,t)+7*sin(t*PI)+2.1*smooth(.44,.8,t));
-        const thickness=shape*(zRadius+28*smooth(0,.64,t)+7*sin(t*PI)+3*smooth(.5,.91,t));
-        const mass=1+.025*sin(PI*smooth(.277,.949,t))-.035*smooth(.74,1,t);
-        const ulna=sin(PI*t)*(.5+t);
-        basePoint.x+=side*(4.3*ulna-1.2*sin(2*PI*t));
-        const exposed=long?0:smooth(.03,.79,upper);
-        const inset=shoulderAt?.81:patterns[readOutfit()]?.opening?.[+right]?.35:.45;
-        const close=long?1:1-smooth(inset,1,upper);
-        const r=close*mix(mass*radius*cos(cap),74,exposed);
-        const h=close*mix(thickness*cos(cap),71,exposed);
+        // Measure from the wrist along the visible curve, including the
+        // arc around the elbow. Using a normalised Bézier parameter here
+        // shifts the muscle belly towards the hand on a tightly folded arm.
+        const turn=long?0:clamp((j-rim)/(fold-rim));
+        const u=long?t:distal*t+(1-distal)*min(1,turn*2);
+        const intoUpper=long?0:(entry*max(0,2*turn-1)+(502-entry)*upper)/502;
+        const shape=mix(scale,.981,smooth(.033,.65,u))*(long?1-.17*smooth(36,72,t*len):1);
+        const radius=section(u,1)*shape,thickness=section(u,2)*shape;
+        const mass=smooth(.02,.58,intoUpper);
+        const close=long?1:1-smooth(under-.016,endArm,intoUpper);
+        const r=close*mix(radius*cos(cap),54.4,mass);
+        const h=close*mix(thickness*cos(cap),52.1,mass);
+        const ulna=sin(PI*u)*(.42+u);
+        basePoint.x+=side*(3.1*ulna-1.08*sin(2*PI*u));
         basePoint.addScaledVector(direction,sin(cap)*radius);
+        // Carry the radial axis out of the hand. The elbow end turns
+        // towards the humeral hinge, distributing the twist along the
+        // radius without flipping the frame as the palm rotates.
+        const align=long?0:smooth(.16,.86,u);
+        const localHinge=hingeLine.copy(normalAxis).projectOnPlane(direction).normalize();
+        insideDir.copy(localHinge).cross(direction);
+        const styloid=1.08*expF(u,.052,.038)*smooth(0,.028,u);
+        const joint=long?0:expF(turn,.51,.229);
+        const fore=long?0:expF(u,.664,.205)*(1-smooth(.75,1,u));
+        // The underside of the arm lies in the shadow of the hem.
+        // Fold occlusion follows flexion, not the viewing direction.
+        const shadeHem=long?smooth(21,63,t*len):smooth(under-.21,under+.045,intoUpper);
+        const wrap=long?0:smooth(.012,.156,intoUpper);
+        const bandShade=!long&&bracelet.visible?expF(j,5.34,.94):0;
         for(let i=0;i<=span;i++){
           const [c,s]=radial[i];
-          vec.copy(basePoint).addScaledVector(ox,r*c).addScaledVector(oy,h*s);
-          if(!long&&fillet<62&&j>rim-4&&j<fold+5){
+          const lateral=c*ox.dot(localHinge)+s*oy.dot(localHinge);
+          const inner=c*ox.dot(insideDir)+s*oy.dot(insideDir);
+          const wristBone=styloid*c*c*(c*side>0?1.22:.62);
+          const tendon=1+.043*fore*inner+.032*joint*(1-2*inner);
+          const cRad=(mix(r,h,align)+wristBone)*tendon;
+          vec.copy(basePoint).addScaledVector(ox,c*cRad).addScaledVector(oy,s*h*tendon);
+          vec.addScaledVector(localHinge,(r-h)*align*lateral);
+          // Slim inner crease and a low, rounded point on the outside.
+          vec.addScaledVector(insideDir,-joint*(3.34*max(0,-inner)**4+2.19*max(0,inner)**3));
+          if(!long&&fillet<52&&j>rim-4&&j<fold+5){
             insideDir.copy(normalAxis).cross(direction);
             const depth=vec.sub(basePoint).dot(insideDir);
             const foldIn=smooth(rim-4,rim,j)*(1-smooth(fold,fold+5,j));
@@ -790,10 +1019,14 @@ window.makeHands=S=>{
           }
           if(!j)vec.fromBufferAttribute(position,side<0?(96-i)%64:i%64).applyMatrix4(cross);
           if(j&&pageContact)pressPage(vec);
-          vertices.setXYZ(j*(span+1)+i,vec.x,vec.y,vec.z);
+          const at=j*(span+1)+i;
+          vertices.setXYZ(at,vec.x,vec.y,vec.z);
+          const crease=joint*flexion*max(0,inner)**3;
+          const shadow=.69*crease+.9*shadeHem+.35*wrap+.31*bandShade;
+          light.setXYZ(at,1-.147*shadow,1-.385*shadow,1-.309*shadow);
         }
       }
-      vertices.needsUpdate=true;g.computeVertexNormals();seam(g);
+      light.needsUpdate=vertices.needsUpdate=true;g.computeVertexNormals();seam(g);
       const normal=g.attributes.normal;
       for(let i=0;i<=span;i++){
         vec.fromBufferAttribute(nearNormal,side<0?(96-i)%64:i%64).transformDirection(cross);
@@ -809,13 +1042,17 @@ window.makeHands=S=>{
       }
       normal.needsUpdate=true;
 
-      const cuffPos=long?54:39;
-      const length=long?len:max(1,len-entry);
+      if(!long){
+        if(bracelet.visible)fitBracelet(vertices,normal);
+        return;
+      }
+      const cuffPos=50;
+      const length=len;
       curve.getPoint(cuffPos/length,cuff.position);
-      curve.getTangent((long?cuffPos+29:cuffPos)/length,direction);
+      curve.getTangent((cuffPos+29)/length,direction);
       cuff.quaternion.setFromUnitVectors(unit,direction);
-      cuff.scale.setScalar(long?.734+.24*scale:scale);
-      if(pageContact&&long){
+      cuff.scale.setScalar(.71+.22*scale);
+      if(pageContact){
         // Fold the fabric into the crease at the desk, maintaining the
         // centre of the cuff a full ribbing radius above the surface.
         sample.copy(cuff.position).applyMatrix4(intoBook);
@@ -823,7 +1060,7 @@ window.makeHands=S=>{
         const gap=height+61-sample.y;
         if(gap>0)cuff.position.addScaledVector(paperNormal,min(10,gap));
       }
-      if(long)drape(len);
+      drape(len);
     }
 
     const sleeveMat=mat(0x811834,.97);
@@ -923,10 +1160,45 @@ window.makeHands=S=>{
     ring(silk,'Gilt welt',0,46.4,0,61.2,1.91,gold).scale.y=.91;
     ring(silk,'Gilt welt fine',0,51,0,61.2,.89,gold).scale.y=.91;
     const bracelet=joint(cuff,'Pearls');
-    ring(bracelet,'Thread',0,0,0,43.3,1.44,gold);
-    for(let i=0;i<19;i++){
-      const a=i/19*PI*2;
-      ball(bracelet,'Seed pearl',sin(a)*43.3,0,cos(a)*43.3,5.4,5.4,5.4,i%6?pearl:gold);
+    // Follow one deformed skin ring just behind the wrist bones. Arc
+    // length, not the angle around a circle, controls pearl spacing. The
+    // beads remain round through a turn of the wrist or contact with a desk.
+    const band=sweep(bracelet,'Thread',6,gold);
+    const strand=Array.from({length:span+1},()=>P());
+    const lengths=new Float32Array(span+1);
+    const beads=Array.from({length:18},(_,i)=>ball(bracelet,i%6?'Seed pearl':'Gold spacer',
+      0,0,0,1,1,1,i%6?pearl:gold));
+    function fitBracelet(vertices,normals){
+      cuff.position.set(0,0,0);
+      cuff.quaternion.identity();cuff.scale.setScalar(1);
+      const g=band.geometry,p=g.attributes.position;
+      for(let i=0;i<=span;i++){
+        const k=5*(span+1)+i;
+        const n=oy.fromBufferAttribute(normals,k).normalize();
+        const center=strand[i].fromBufferAttribute(vertices,k).addScaledVector(n,4.16);
+        if(i)lengths[i]=lengths[i-1]+center.distanceTo(strand[i-1]);
+      }
+      for(let i=0;i<=span;i++){
+        const k=5*(span+1)+i;
+        oy.fromBufferAttribute(normals,k).normalize();
+        direction.subVectors(strand[(i+1)%span],strand[(span+i-1)%span]).normalize();
+        ox.crossVectors(oy,direction).normalize();
+        for(let j=0;j<=6;j++){
+          const a=j*PI/3;
+          vec.copy(strand[i]).addScaledVector(oy,1.04*cos(a)).addScaledVector(ox,1.04*sin(a));
+          p.setXYZ(j*(span+1)+i,vec.x,vec.y,vec.z);
+        }
+      }
+      p.needsUpdate=true;g.computeVertexNormals();seam(g);
+      const step=lengths[span]/beads.length;
+      let k=1;
+      for(let i=0;i<beads.length;i++){
+        const a=i*step;
+        while(k<span&&lengths[k]<a)k++;
+        const t=(a-lengths[k-1])/max(.001,lengths[k]-lengths[k-1]);
+        beads[i].position.lerpVectors(strand[k-1],strand[k],t);
+        beads[i].scale.setScalar(min(i%6?4.35:4.51,.466*step));
+      }
     }
 
     // Blend the actual finger meshes and nail frames through a hand-off.
@@ -1031,9 +1303,9 @@ window.makeHands=S=>{
       const a=abs(x);
       return Math.sign(x)*(a<amount*.705?a:amount*(.705+.295*Math.tanh((a/amount-.705)/.295)));
     };
-    function balance(fit,scale,pole,shoulderAt,strength){
+    function balance(fit,scale,pole,strength){
       if(strength<=0)return;
-      const A=P(...(shoulderAt||local(S.frame,side>0?935:409,737,94)));
+      const A=shoulder.position;
       const original=palm.position.clone();
       const target=palm.quaternion.clone();
       const localGrip=pinWorld.clone().sub(original).applyQuaternion(target.clone().invert());
@@ -1093,8 +1365,37 @@ window.makeHands=S=>{
       palm.position.copy(E).addScaledVector(f,455).sub(wrist.applyQuaternion(palm.quaternion));
       return E;
     }
+    // A near-shoulder grip has three links. Solve elbow to contact as a
+    // single span in the local palm frame, then undo the known wrist bend.
+    // Swivel about the shoulder/contact axis instead of projecting a pole
+    // through a nearly folded wrist: the descending elbow stays on its arc.
+    function closeReach(fit,scale,at,[swing,roll,radial,dorsal]){
+      const A=shoulder.position,goal=P(...at);
+      const contact=goal.clone().sub(palm.position).applyQuaternion(palm.quaternion.clone().invert());
+      const wrist=fit.wrist.clone().multiplyScalar(scale);wrist.x*=-side;
+      const span=new T.Vector3(-side*sqrt(max(0,1-radial*radial-dorsal*dorsal)),radial,dorsal)
+        .multiplyScalar(455).add(contact).sub(wrist);
+      const size=span.length(),line=goal.clone().sub(A);
+      const d=clamp(line.length(),abs(502-size)+.4,502+size-.4);
+      line.normalize();
+      const along=(d*d+502*502-size*size)/(2*d);
+      const down=P(1,0,0).cross(line).normalize();
+      const lateral=line.clone().cross(down).normalize();
+      const radius=sqrt(max(0,502*502-along*along));
+      const E=A.clone().addScaledVector(line,along).addScaledVector(down,cos(swing)*radius)
+        .addScaledVector(lateral,side*sin(swing)*radius);
+      const aim=A.clone().addScaledVector(line,d);
+      const axis=aim.clone().sub(E).normalize();
+      const up=A.clone().sub(E).projectOnPlane(axis).normalize().applyAxisAngle(axis,-side*roll);
+      const q=palm.quaternion.setFromUnitVectors(span.normalize(),axis);
+      const thumb=P(0,-1,0).applyQuaternion(q).projectOnPlane(axis).normalize();
+      const twist=Math.atan2(thumb.clone().cross(up).dot(axis),thumb.dot(up));
+      q.premultiply(rotation.setFromAxisAngle(axis,twist));
+      palm.position.copy(aim).sub(contact.applyQuaternion(q));
+      return E;
+    }
     const pinWorld=P();
-    function place({pose='hold',at,rot=[0,0,0],scale=.94,bend=0,stroke=null,touch=false,to=null,curl=0,basis=null,press=0,pinch=null,plane=null,rest=null,frame=null,anchor=null,pole=null,shoulderAt=null,freedom=0,twist=null,onPaper=false}){
+    function place({pose='hold',at,rot=[0,0,0],scale=.94,bend=0,stroke=null,touch=false,to=null,curl=0,basis=null,press=0,pinch=null,plane=null,rest=null,frame=null,anchor=null,pole=null,shoulderAt=null,freedom=0,twist=null,gripArc=null,clavicle=0,onPaper=false}){
       mount.visible=true;select(pose,to);
       const current=readOutfit()||'knit';
       const [base,accent,type]=(patterns[current]||patterns.knit).cuffs,long=type!=='lace';
@@ -1137,17 +1438,21 @@ window.makeHands=S=>{
         if(pinch)delta.multiplyScalar(pinch.weight).add(P(...pinch.offset));
         palm.position.add(delta);
       }
-      const fit=describe(pose);
-      if(to&&curl){
-        const target=describe(to);
-        for(const k of ['tangent','up','wrist'])fit[k].lerp(target[k],curl);
-      }
+      const fit={wrist:P(...frames[pose])};
+      if(to&&curl)fit.wrist.lerp(P(...frames[to]),curl);
+      // Carry the shoulder socket around the inner end of the clavicle.
+      // This lets her draw a shoulder back while easing a curl forward,
+      // without forcing the elbow to close against a fixed attachment.
+      const armLen=side>0?248:252;
+      shoulder.position.copy(P(...(shoulderAt||local(S.frame,
+        (side>0?935:409)-side*armLen*(1-cos(clavicle)),737+27*sin(clavicle),94-armLen*sin(clavicle)))));
       let bendAt=null;
-      if(twist!==null)bendAt=reachThrough(fit,scale,pole,shoulderAt,twist,at);
+      if(gripArc)bendAt=closeReach(fit,scale,at,gripArc);
+      else if(twist!==null)bendAt=reachThrough(fit,scale,pole,shoulderAt,twist,at);
       else if(freedom>0){
         if(!pole)pole=[side<0?260:1085,1310,260];
         pinWorld.copy(pinch?P(...local(specs[0].pivot,...specs[0].tip)):P(...at));
-        balance(fit,scale,pole,shoulderAt,freedom);
+        balance(fit,scale,pole,freedom);
       }
       if(plane?.weight>0){
         // Keep the entire contact patch outside the solid. Include the
@@ -1189,7 +1494,7 @@ window.makeHands=S=>{
       }
       const tips=specs.slice(0,4).map(({pivot,tip})=>local(pivot,...tip));
       S.contact(side,local(mirror,-50,5,0),tips);
-      alignArm(fit,scale,long,pose,curl,rest,pole,shoulderAt,bendAt);
+      alignArm(fit,scale,long,pose,curl,rest,pole,!!shoulderAt,bendAt);
       return tips;
     }
     return {place,hide:()=>{mount.visible=false;S.dressArm(side,P(),0)},where:()=>local(palm),pad:(x,y,z)=>local(mirror,x,y,z),guide:()=>styles[which]?.specs.slice(0,4).map(o=>local(o.pivot,...o.tip)),mount};

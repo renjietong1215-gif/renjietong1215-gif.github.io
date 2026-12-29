@@ -219,15 +219,26 @@
     }
     function place(a,mark){
       const {w,t,state:b}=a,d=t-b.start,q=t-b.last;
-      const to=offset([1031,773,638],-231*b.bring,24*b.dip-120*b.bring+11*sin(t*1.24)+38*b.depart,-121*b.bring);
-      const pocket=b.keep*smooth(7.75,11.2,d);
-      to[0]-=178*pocket;to[1]+=178*pocket+36*b.keep;to[2]+=35*pocket;
-      // Carry the petal in the hollow of the palm. Open the fingers as
-      // it descends, drawing them in again when she keeps her bookmark.
-      h.right.place({pose:'easeOut',to:'support',curl:w*(1-.51*pocket),at:lift(to,w,1),scale:1,
-        frame:[[.64-.83*b.bring-.92*pocket,-.26-.29*b.bring-.18*pocket,.69+.08*b.bring],[.03+.11*b.bring,.93,-.26+.52*b.bring]],
-        pole:[837+77*b.bring+151*pocket,1288,208+57*b.bring],freedom:.9+.1*(1-w)});
-      const landing=h.right.pad(-8,3,-48);
+      const cup=b.bring,settle=b.dip*(1-cup),pocket=b.keep*smooth(7.75,11.2,d);
+      // The elbow opens as the palm passes under her lips. A small arc
+      // out in front keeps the forearm away from the bodice. Unfold the
+      // index and middle finger first, then release over the fingertips.
+      const arc=sin(PI*cup),release=win(d,6.1,6.97,7.51,8.73)*(1-b.keep);
+      const to=offset([1117,786,710],-410*cup-239*pocket+28*arc,
+        17*b.dip-138*cup+10*sin(t*1.24)+38*b.depart+162*pocket+30*b.keep,
+        120*cup+46*arc-45*pocket);
+      h.right.place({pose:'easeOut',to:'support',curl:w*(.973-.413*pocket+.027*release-.053*settle),
+        at:lift(to,w,1),scale:1,
+        gripArc:[.24+w*(-.286+.345*cup+.153*pocket+.081*arc),
+          .696+w*(.638+.044*cup-.142*pocket),-.089+w*(-.135+.364*cup+.175*pocket),
+          -.24-w*(.15+.19*cup+.049*release-.085*pocket)],
+        stroke:[.024*settle-.151*release,.033*settle-.171*release,
+          .037*settle-.089*release,.053*settle+.013*release]});
+      const landing=h.right.pad(-15,2,-38);
+      if(b.fire){
+        landing[1]-=22+4.7*sin(3.55*t)+11*cup;
+        landing[2]+=18;
+      }
       const arrived=smooth(.27,3.73,d),lifted=b.saved?0:smooth(7.02,10.87,d),awake=smooth(0,.3,w);
       if(lifted<=.001||!b.origin)b.origin=landing;
       for(const [i,part] of objects.entries()){

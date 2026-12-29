@@ -3,6 +3,7 @@
 window.makePortrait=function(canvas,initialHair){
   const T=THREE, {PI,sin,cos,sqrt,exp,pow,abs,min,max}=Math;
   const clamp=(n,l=0,h=1)=>Math.min(h,Math.max(l,n)),sq=n=>n*n;
+  const ease=v=>{v=clamp(v);return v*v*(3-2*v)};
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-3,3,2,-3,.05,90);
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'low-power',preserveDrawingBuffer:true});
   camera.position.z=10;
@@ -43,6 +44,12 @@ window.makePortrait=function(canvas,initialHair){
       vec3 base=vec3(0.9131,0.25818,0.38643);
       float amount=smoothstep(.018,.31,distance(dye,base));
       vec2 pt=vec2(vMapUv.x,1.-vMapUv.y)*1254.;
+      // The gap behind a loose curl has a soft matte. Keep the actual
+      // filament above the nape, not the stray coverage in that gap.
+      bool temple=pt.y>442.&&pt.y<602.&&((pt.x>484.&&pt.x<613.)||(pt.x>754.&&pt.x<848.));
+      if(temple){
+        if(diffuseColor.a<.79)discard;
+      }
       vec3 channels=texture2D(hairPaint,vMapUv).rgb;
       // Blue is the portion below each short sleeve. The articulated
       // upper arm takes over as it rises from behind the hem.
@@ -231,12 +238,25 @@ window.makePortrait=function(canvas,initialHair){
   const scalp=[
     [-2,541,681,1,5,0],[30,474,748,-4,102,-51],[86,413,804,-10,168,-147],
     [155,355,874,-18,207,-210],[245,318,909,-8,230,-228],[305,305,933,1,237,-224],
-    [379,294,925,18,237,-201],[414,310,897,16,237,-171],[429,373,854,37,231,-139],
-    [448,461,817,61,224,-95],[470,519,801,89,214,-47],[485,579,791,117,208,14],
-    [502,604,774,151,201,75],[520,650,744,168,193,122],[532,693,724,175,185,164],[535,706,715,175,178,172]];
+    [379,294,925,18,237,-201],[414,310,897,16,237,-171],[429,373,865,37,231,-139],
+    // The oblique mandibular border is its own series of loops. A single
+    // ellipse at this height cuts through the ear lobe and lower cheek.
+    [448,448,839,61,224,-95],[464,486,805,78,218,-60],[473,523,789,92,213,-38],
+    [480,548,782,108,211,-14],[486,579,776,123,208,16],[494,593,768,139,205,42],
+    [502,606,760,151,201,75],[510,622,751,160,198,98],[517,640,744,165,195,116],
+    [523,661,738,170,191,135],[529,683,730,174,188,153],[532,696,725,175,185,164],
+    [534,704,719,175,181,171],[534.45,709,715,175,178,172]];
   function skull(x,y){
     const [,l,r,edge,front]=sections(scalp,y),a=clamp((2*x-l-r)/(r-l),-1,1);
     let z=edge+(front-edge)*pow(1-a*a,.54);
+    // Keep the zygoma and jaw convex even where the painted ears end.
+    // Varying the depth with the hair outline makes the far cheek fold.
+    if(y>353){
+      const d=y-414,side=x-677-.30*d;
+      const surface=232-.265*d-.00148*d*d-.00385*side*side;
+      const blend=ease((y-353)/67)*ease((x-492)/71)*ease((865-x)/48);
+      z+=(surface-z)*blend;
+    }
     let dx=x-667-.246*(y-365),dy=y-367+.238*(x-667);
     const nose=28*exp(-sq((dx-2)/17)-sq((dy-27)/23))+9*exp(-sq(dx/14)-sq(dy/44));
     const cheek=10*exp(-sq((abs(dx)-95)/38)-sq((dy-31)/29));
@@ -245,25 +265,28 @@ window.makePortrait=function(canvas,initialHair){
     const bangs=13*exp(-sq((abs(dx)-136)/38)-sq((dy+94)/90));
     return z+nose+cheek+sockets+lips+bangs;
   }
+  function rootBlend(x,y,center){
+    const left=x<640,kx=left?441:879,ky=left?449:415;
+    const edge=clamp(left?(568-x)/76:(x-762)/79);
+    const range=pow(pow(abs(x-kx)/164,5)+pow(abs(y-ky-40)/144,5),.2);
+    const g=(center?clamp((y-ky+178)/151)*clamp((1.52-abs(x-kx)/176)/.29):
+      clamp((1.44-range)/.59))*edge;
+    return [ease(g),51+39*exp(-sq((x-kx)/78)-sq((y-ky)/72))+.13*(y-ky)];
+  }
   function shell(parent,name,rows,detail,frontZ,reverseUV,mat=hairMat,transform=null){
     const strip=(u,v,back)=>{
-      const y=rows[0][0]+(rows.at(-1)[0]-rows[0][0])*v;
+      const y=name==='Cranium' ? (v<.6?428*v/.6:428+106.45*(1-pow((1-v)/.4,1.43))) :
+        rows[0][0]+(rows.at(-1)[0]-rows[0][0])*v;
       const [,l,r,e,f,b]=sections(rows,y),a=sin((u-.5)*PI),x=l+(r-l)*(.5+.5*a);
       let z=e+sqrt(max(0,1-a*a))*((back?b:f)-e);
       let coords;
-      if(back)coords=abs(a)>.62||y<100||name.includes('Ringlets')?(transform?transform(x,y,a):[x,y]):reverseUV(x,y,a);
+      if(back)coords=abs(a)>.62||y<100||name.startsWith('Ringlets')||name.startsWith('Curl')?(transform?transform(x,y,a):[x,y]):reverseUV(x,y,a);
       else {if(frontZ)z=frontZ(x,y,z,a); coords=transform?transform(x,y,a):[x,y]}
       // The underside of a curl turns inwards under its visible edge.
       let taper=back && name==='Cranium' ? .15*(r-l)*a*sqrt(max(0,1-a*a)) : 0;
       // Share the comb and ribbon attachment surface across ponytail and forelock roots.
       if(name==='Cranium'||name.startsWith('Ringlets')||name.startsWith('Curl')){
-        const left=x<640,kx=left?441:879,ky=left?449:415;
-        const edge=clamp(left?(572-x)/76:(x-748)/67);
-        const range=pow(pow(abs(x-kx)/164,5)+pow(abs(y-ky-40)/144,5),.2);
-        const g=(name==='Cranium'?clamp((y-ky+178)/151)*clamp((1.52-abs(x-kx)/176)/.29):
-          clamp((1.44-range)/.59))*edge;
-        const mix=g*g*(3-2*g);
-        const knot=51+39*exp(-sq((x-kx)/78)-sq((y-ky)/72))+.13*(y-ky);
+        const [mix,knot]=rootBlend(x,y,name==='Cranium');
         z+=(knot-(back?16:0)-z)*mix;taper*=1-mix;
       }
       // The back wall stays inside the painted crown even from above.
@@ -271,6 +294,12 @@ window.makePortrait=function(canvas,initialHair){
       if(back&&name==='Cranium'){
         const r=clamp((227-y)/158),recess=r*r*(3-2*r)*sqrt(max(0,1-a*a));
         z+=recess*(e-z)*.82;
+        // Sweep the reverse wall under the jaw instead of through it.
+        const under=ease((y-425)/73);
+        const t=under*sqrt(max(0,1-a*a));
+        z+=(skull(x,y)-z)*under*(1-sqrt(max(0,1-a*a)));
+        taper*=1-under;
+        if(t>0)return [x-taper-4*t*a,y-30*t,z-28*t,x,y];
         return [x-taper,y+45*recess,z,...coords];
       }
       return [x-taper,y,z,...coords];
@@ -280,7 +309,8 @@ window.makePortrait=function(canvas,initialHair){
   }
   shell(head,'Cranium',scalp,120,skull,(x,y,a)=>[573+a*89,54+y*.145,1]);
   // The collarbone, neck, sleeves and knit follow a continuous series of elliptical sections.
-  const baseTorso=[[408,635,758,-34,57,-102],[508,611,773,-35,65,-117],[577,601,762,-46,71,-122],
+  const baseTorso=[[397,628,784,-34,57,-102],[453,615,790,-34,62,-121],
+    [493,611,780,-35,68,-119],[541,611,770,-39,71,-121],[577,608,765,-46,71,-122],
     [588,441,779,-47,80,-138],[604,391,799,-43,89,-171],[641,354,932,-53,116,-199],
     [687,338,1003,-49,132,-205],[745,312,1032,-42,145,-212],[851,287,1051,-39,181,-224],
     [926,296,1046,-33,193,-239],[983,303,1041,-39,188,-218],[1049,318,1036,-36,164,-202],
@@ -308,15 +338,146 @@ window.makePortrait=function(canvas,initialHair){
     return z+(chest+shoulder+neck+cloth)*(1-a*a);
   }
   const clothes=group(frame,'Couture'), jewels=group(frame,'Jewellery');
-  // A continuous, softly shaded neckline inside the moving jaw and nape.
-  const necklining=surface(frame,'Nape',48,36,(u,v)=>{
-    const y=425+179*v,span=87-12*v+8*v*v;
-    const x=684+(2*u-1)*span,z=-67+100*sqrt(max(0,1-sq(2*u-1)));
-    return [x,y,z,680+79*(u-.5),542+v*42];
-  },paintMat);
+  // Two influences for each neck ring. The upper attachment stays under
+  // the skull, while the clavicles and the garment collar stay on the ribs.
+  // Use both walls of the bodice itself so there is only one neck outline.
+  const cervical=[];
+  function neckUV(x,y){
+    if(y>=558)return [x,y];
+    const [,l,r]=sections(baseTorso,y);
+    const mix=ease((558-y)/37);
+    const v=542+(y-487)*.063;
+    const a=(x-l)/(r-l);
+    return [x+(617+152*a-x)*mix,y+(v-y)*mix];
+  }
+  function bindNeck(){
+    cervical.length=0;
+    for(const mesh of [...clothes.children,...backLocks]){
+      const pos=mesh.geometry.attributes.position,rest=mesh.bindRest??(mesh.bindRest=pos.array.slice());
+      const weights=[],start=backLocks.includes(mesh)?492:446;
+      for(let i=0;i<pos.count;i++){
+        const y=-rest[i*3+1];
+        if(y>=581)break;
+        weights.push(ease((581-y)/(581-start)));
+      }
+      cervical.push({pos,rest,weights});
+    }
+  }
+  const neckDelta=new T.Matrix4();
+  function skinNeck(){
+    joint.updateMatrix();head.updateMatrix();
+    const d=neckDelta.multiplyMatrices(joint.matrix,head.matrix).elements;
+    for(const {pos,rest,weights} of cervical){
+      for(let i=0;i<weights.length;i++){
+        const k=i*3,w=weights[i],x=rest[k],y=rest[k+1],z=rest[k+2];
+        pos.setXYZ(i,x+w*(d[0]*x+d[4]*y+d[8]*z+d[12]-x),
+          y+w*(d[1]*x+d[5]*y+d[9]*z+d[13]-y),
+          z+w*(d[2]*x+d[6]*y+d[10]*z+d[14]-z));
+      }
+      pos.needsUpdate=true;
+    }
+  }
   function coatZ(x,y){
     const [,l,r,e,f]=sections(torso,y),a=clamp((2*x-l-r)/(r-l),-1,1);
     return torsoZ(x,y,e+sqrt(max(0,1-a*a))*(f-e),a);
+  }
+  // Soft inner locks behind each ear. These use the same dye, highlights
+  // and shadow bands as the underside of its own ponytail. Their roots
+  // follow the head, with the tips resting behind the shoulders.
+  const underHair=hairMat.clone();
+  underHair.customProgramCacheKey=()=> 'nape-shade';
+  underHair.onBeforeCompile=s=>{
+    hairMat.onBeforeCompile(s);
+    s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      diffuseColor.rgb*=vec3(.76,.65,.69);
+    `);
+  };
+  const sideHair=hairMat.clone();
+  sideHair.transparent=true;
+  sideHair.depthWrite=false;
+  sideHair.alphaToCoverage=false;
+  sideHair.alphaTest=.02;
+  sideHair.customProgramCacheKey=()=> 'wisps-at-temple';
+  sideHair.vertexColors=true;
+  sideHair.onBeforeCompile=s=>{
+    hairMat.onBeforeCompile(s);
+    s.fragmentShader=s.fragmentShader.replace('if(diffuseColor.a<.79)discard;',
+      'diffuseColor.a=smoothstep(.025,.82,diffuseColor.a);');
+  };
+  const backLocks=[];
+  for(const side of [-1,1]){
+    const left=side<0;
+    const guides=left?
+      [[404,410,566,-6,437,561,11],[450,414,625,-18,438,572,16],[495,440,658,-27,438,583,20],
+       [519,455,659,-34,437,591,20],[555,474,654,-44,427,599,21],[594,499,652,-57,423,604,21],
+       [636,516,659,-70,420,606,18],[680,544,635,-93,409,606,12]]:
+      [[356,795,886,-21,897,470,18],[388,782,918,-23,898,484,28],[448,740,920,-28,895,495,32],
+       [491,728,902,-39,889,524,31],[553,717,884,-51,873,562,35],[606,717,886,-68,862,593,38],
+       [656,747,901,-83,889,609,29],[696,775,903,-97,914,634,24]];
+    const lock=surface(frame,'Under ear '+side,22,32,(u,v)=>{
+      const y=guides[0][0]+v*(guides.at(-1)[0]-guides[0][0]);
+      const [,l,r,d,c,h,w]=sections(guides,y),a=2*u-1;
+      return [l+(r-l)*u,y,d-29*a*a+6*sin(a*8+v*4),c+w*a+6*sin(5*v+2*a),h+(left?3:12)*a];
+    },underHair);
+    backLocks.push(lock);
+    // A fine veil overlaps the root line below the ear. Use the unbroken
+    // temple UVs here, leaving the negative spaces between the wisps.
+    const veil=left?[[408,435,536],[471,443,568],[486,453,585],[507,466,598],[535,473,601],[598,493,591]]:
+      [[349,821,886],[418,813,889],[445,805,884],[475,787,863],[529,778,854],[587,779,841]];
+    const opacity=[];
+    const temple=surface(frame,'Side curl '+side,30,32,(u,v)=>{
+      const y=veil[0][0]+v*(veil.at(-1)[0]-veil[0][0]);
+      const [,l,r]=sections(veil,y);
+      const x=l+(r-l)*u;
+      const [mix,knot]=rootBlend(x,y,true);
+      const d=skull(x,y)*(1-mix)+knot*mix;
+      const fade=ease((y-(left?481:454))/(left?116:130));
+      const inner=left?1-u:u;
+      opacity.push(1,1,1,ease((1-v)/.22)*ease((1-inner)/.12)*ease(inner/(.05+.38*fade+.24*v)));
+      return [x,y,d-(d+30)*fade+1.2];
+    },sideHair);
+    temple.geometry.setAttribute('color',new T.Float32BufferAttribute(opacity,4));
+    backLocks.push(temple);
+  }
+  // Fine strands cross the space above the collar. Carry the edge
+  // loops of the left neckline up to the ear, fading the other edge
+  // into the body of the ponytail. The hem varies by costume.
+  function fringe(body){
+    const pos=body.geometry.attributes.position,alpha=[];
+    const rows=Math.round(Math.sqrt(pos.count));
+    const begin=12,stop=32;
+    const feather=surface(clothes,'Nape wisps',32,stop-begin,(u,v)=>{
+      const i=(begin+Math.round(v*(stop-begin)))*rows;
+      const y=-pos.getY(i),edge=pos.getZ(i);
+      const x=485+124*u;
+      const d=1-u;
+      const fade=ease(v/.27)*ease((606-y)/26);
+      alpha.push(1,1,1,fade*ease(u/.5)*ease((609-x)/8));
+      const z=edge+79*sin(d*PI)+16*d;
+      return [x,y,z+(edge+7-z)*ease((y-501)/58)+104*ease((y-576)/23)];
+    },sideHair);
+    feather.geometry.setAttribute('color',new T.Float32BufferAttribute(alpha,4));
+  }
+  // The hidden section of each tail continues behind the sleeve. When
+  // the elbow lifts, these strands appear in the space the arm occupied.
+  const lining=group(frame,'Inner tails');
+  for(const side of [-1,1]){
+    const right=side>0;
+    for(let i=0;i<3;i++){
+      surface(lining,'Undercurl '+side+' / '+i,21,33,(u,v)=>{
+        const a=side*(2*u-1),phase=i*1.81+side*.6;
+        const y=718+v*568;
+        const cx=right?944:376;
+        const reach=1-.14*ease((v-.74)/.29);
+        const x=cx+side*((i-1)*(right?60:91)+(right?62:91)*a+
+          (39-4*i)*sin(v*8.1+phase))*reach;
+        const z=-184+31*(1-a*a)+21*sin(v*8.6+phase)+25*i;
+        const wave=.5+.5*sin(8*v+phase);
+        const along=1003+194*v+8*a+18*sin(4*v+phase);
+        return [x,y,z,250+37*a+15*wave+9*sin(14*v+phase),along];
+      },underHair);
+    }
   }
   const tails=[],falls=[];
   const left=[[409,373,493,-103,-40,-169],[437,308,519,-98,-18,-170],[499,295,612,-109,-21,-212],
@@ -335,10 +496,23 @@ window.makePortrait=function(canvas,initialHair){
   function pinLocks(mesh,sign,front=false){
     const pos=mesh.geometry.getAttribute('position'),raw=mesh.sourcePositions??(mesh.sourcePositions=pos.array.slice());
     pos.array.set(raw);
-    const bindings=[];
+    const bindings=[],loop=[],tips=[];
+    // Falloff from the free loop to the stitched centre. The back of
+    // the ribbon and the hair beneath it share the same displacement.
+    const kx=sign<0?441:879,ky=sign<0?477:412;
     for(let i=0;i<pos.count;i++){
       const x=raw[3*i],y=-raw[3*i+1],z=raw[3*i+2];
+      const out=sign*(x-kx);
+      if(out>4&&out<158&&abs(y-ky)<104){
+        const f=ease((out-4)/44)*ease((158-out)/72)*ease((104-abs(y-ky))/79);
+        if(f>.001)loop.push([i,f]);
+      }
       if(y<463)continue;
+      if(front){
+        const along=sign<0?653:514,mid=sign<0?542:904;
+        const f=ease((108-abs(y-along))/92)*ease((101-abs(x-mid))/79);
+        if(f>.001)tips.push([i,f]);
+      }
       const [,l,r]=sections(torso,y);
       const ix=sign===-1?1:2;
       let dist=0;
@@ -352,17 +526,21 @@ window.makePortrait=function(canvas,initialHair){
         dist=sqrt(best);
       }
       const cap=clamp((y-457)/111);
-      const influence=ease((131-dist)/117)*ease(cap)*(front?1-ease((y-570)/75):1);
+      // The section resting on silk shares the shoulder weights. Only
+      // the free edge can swing independently of the underlying trim.
+      const lower=front?ease((y-557)/99):0;
+      const influence=ease((131-dist)/117)*ease(cap)*(1-.15*lower);
       if(influence<.0001)continue;
-      const placed=coatZ(x,y)-(front?6.5:9);
+      const placed=coatZ(x,y)+(front?19*lower-6.5:-9);
       bindings.push([i,influence,placed]);
     }
-    anchors.push({mesh,pos,raw,bindings});
+    anchors.push({mesh,pos,raw,bindings,loop,tips,sign});
   }
   const align=new T.Matrix4();
-  function settleLocks(){
+  function settleLocks(pull=0,brush=0){
     frame.updateWorldMatrix(true,false);
-    for(const {mesh,pos,raw,bindings} of anchors){
+    skinNeck();
+    for(const {mesh,pos,raw,bindings,loop,tips,sign} of anchors){
       pos.array.set(raw);
       mesh.updateWorldMatrix(true,false);
       const m=align.copy(mesh.matrixWorld).invert().multiply(frame.matrixWorld).elements;
@@ -371,6 +549,18 @@ window.makePortrait=function(canvas,initialHair){
         pos.setXYZ(i,x+w*(m[0]*x+m[4]*y+m[8]*z+m[12]-x),
           y+w*(m[1]*x+m[5]*y+m[9]*z+m[13]-y),
           d+w*(m[2]*x+m[6]*y+m[10]*z+m[14]-d));
+      }
+      if(sign*brush>0){
+        for(const [i,w] of tips){
+          const t=brush*sign*w;
+          pos.setXYZ(i,pos.getX(i)+sign*3.4*t,pos.getY(i)-3.1*t,pos.getZ(i)+(sign>0?5.4:6.2)*t);
+        }
+      }
+      if(sign*pull>0){
+        for(const [i,w] of loop){
+          const t=pull*sign*w;
+          pos.setXYZ(i,pos.getX(i)+sign*12*t,pos.getY(i)+5.6*t,pos.getZ(i)+57*t);
+        }
       }
       pos.needsUpdate=true;
     }
@@ -385,7 +575,8 @@ window.makePortrait=function(canvas,initialHair){
       // the silhouette when she bows her head and the lens rises.
       pinLocks(groom.children[0],s);
       pinLocks(groom.children[1],s);
-      pinLocks(strands[s<0?0:1].children[0].children[0],s,true);
+      const locks=strands[s<0?0:1].children[0].children;
+      pinLocks(locks[0],s,true);pinLocks(locks[1],s,true);
     }
   }
   const foregroundHair=hairMat.clone();
@@ -405,8 +596,8 @@ window.makePortrait=function(canvas,initialHair){
     [717,531,658,191,228,125],[774,484,655,207,234,141],[816,456,588,213,245,159],[859,451,563,227,258,147],
     [905,474,594,241,271,175],[943,510,629,248,275,190],[983,536,648,248,269,186],[1011,648,680,243,249,216]],
    [[406,853,898,10,49,-44],[469,805,962,1,63,-40],[546,786,981,27,91,-52],[600,784,936,56,114,-12],
-    [656,818,956,89,144,36],[709,837,1007,132,176,53],[754,897,1016,138,179,104],[804,938,1019,151,209,124],
-    [842,913,992,184,246,155],[864,892,949,203,253,177],[927,887,909,229,262,205]]
+    [656,818,956,89,144,36],[709,837,1007,132,176,53],[754,879,1018,138,179,104],[798,899,1024,151,209,124],
+    [832,886,1006,184,246,155],[864,868,958,203,253,177],[897,875,933,214,256,193],[937,883,919,229,262,205]]
   ];
   const strands=[];
   cascades.forEach((rows,j)=>{
@@ -654,42 +845,77 @@ window.makePortrait=function(canvas,initialHair){
   // The bodice and back curls share a narrow seam at the shoulder. Bind
   // that seam, the sleeve and the exposed part of the upper arm to the
   // same elbow. The centre panel and both sides of the neck stay fixed.
+  // [hem centre, half width, opening height, distance along the
+  // upper arm, side seam, start of the sleeve head]. Long silk
+  // sleeves hang beyond the elbow. A gathered sleeve ends near mid-arm.
+  const sleeveCuts={
+    pearl:[[401,126,1199,.848,544,613],[970,83,1189,.843,923,656]],
+    moon:[[382,139,1018,.716,543,599],[992,111,1054,.732,899,637]],
+    celeste:[[383,133,962,.665,536,610],[978,125,976,.656,859,639]],
+    rose:[[413,74,1019,.631,503,617],[963,63,1010,.615,906,666]],
+    jade:[[401,95,1036,.608,512,619],[976,73,1056,.649,909,677]],
+    nocturne:[[408,89,998,.58,527,691],[963,81,1011,.552,888,736]],
+    solstice:[[415,94,1083,.686,527,624],[966,87,1084,.694,891,663]]
+  };
   const armLinks=[[],[]];
   function fitUpperArms(){
     armLinks[0].length=armLinks[1].length=0;
-    for(const obj of [...clothes.children,...falls.flatMap(f=>f.groom.children)]){
+    for(const obj of [...clothes.children,...anchors.map(a=>a.mesh)]){
       const pos=obj.geometry.attributes.position;
       const raw=obj.sourcePositions||pos.array.slice();
       for(let i=0;i<pos.count;i++){
         const k=i*3,x=raw[k],y=-raw[k+1],z=raw[k+2];
-        if(y<741||x>609&&x<785)continue;
+        if(y<597||x>609&&x<785)continue;
         const right=+(x>690),[a,b,c,h]=patterns[outfit].sleeves[right];
+        const cut=sleeveCuts[outfit]?.[right];
+        if(cut){
+          const [cx,width,hem,ratio,inside,top]=cut;
+          if(y<top)continue;
+          const side=right?1:-1;
+          const q=clamp((y-top)/(hem-top));
+          const mid=a+(cx-a)*q;
+          const seam=side*(x-inside);
+          const inset=patterns[outfit].drape?0:30*ease(q);
+          const shape=ease((seam+38+inset)/83)*(1-ease((side*(x-mid)-width-9)/88));
+          if(shape>0)armLinks[right].push({obj,pos,i,x,y,z,w:shape,q,mid,inter:(x-mid)/width,frontZ:coatZ(x,y)});
+          continue;
+        }
+        if(y<741)continue;
         const q=clamp((y-741)/513);
         const mid=q<.58?a+(b-a)*q/.58:b+(c-b)*(q-.58)/.42;
         const inter=abs(x-mid);
         const inside=right?x<mid:x>mid;
         const blend=1-ease((inter-h*(inside?.68:.84))/(h*(inside?.62:1.08)));
-        const dress=patterns[outfit];
-        const waistLine=dress.drape?(right?ease((x-907)/70):ease((551-x)/74)):
-          dress.cuffs[2]==='lace'?(right?ease((x-851)/58):ease((540-x)/76)):1;
-        const w=q*(.71+.29*ease(q/.67))*blend*waistLine;
+        const w=q*(.71+.29*ease(q/.67))*blend;
         if(w>.0001)armLinks[right].push({obj,pos,i,x,y,z,w,mid,q,inter});
       }
     }
   }
-  function dressArm(side,elbow,strength){
+  function dressArm(side,elbow,strength,wrist=elbow){
     const right=+(side>0),list=armLinks[right];
     if(!list.length)return;
     const [,,c,h]=patterns[outfit].sleeves[right];
-    const bare=patterns[outfit].cuffs[2]==='lace';
     const loose=patterns[outfit].drape;
-    const f=strength*(loose||(bare?.47:.265));
+    const cut=sleeveCuts[outfit]?.[right];
+    const f=strength*.265;
     const dx=clamp(elbow.x-c,-156,156)*f;
     const dy=clamp(-elbow.y-1245,-196,33)*f;
     const dz=clamp(elbow.z-136,0,399)*f;
     gusset.value.setComponent(right,patterns[outfit].skin?ease((strength-.26)/.74):0);
+    let shoulderX,drop,travel,depth,sweep,hem;
+    const ux=wrist.x-elbow.x,uy=elbow.y-wrist.y,uz=wrist.z-elbow.z;
+    const denom=max(1,ux*ux+uy*uy);
+    if(cut){
+      const [cx,width,y,r]=cut;
+      shoulderX=right?935:409;
+      travel=clamp((elbow.x-shoulderX)*r,-195,186);
+      drop=clamp((-elbow.y-737)*r,28,443);
+      depth=clamp((elbow.z-94)*r,0,416);
+      sweep=clamp(travel/max(245,Math.hypot(travel,drop)),-.82,.82);
+      hem=y;
+    }
     let old=null;
-    for(const {obj,pos,i,x,y,z,w,q,mid,inter} of list){
+    for(const {obj,pos,i,x,y,z,w,q,mid,inter,frontZ} of list){
       if(old!==obj){
         old=obj;
         obj.updateWorldMatrix(true,false);
@@ -699,10 +925,37 @@ window.makePortrait=function(canvas,initialHair){
       // Apply deltas in the chest frame also to the locks crossing the
       // garment, preserving the registration of the two original surfaces.
       const e=align.elements;
-      const shrink=(x-mid)*.18*q*f;
-      const roll=bare?.18+.82*q*q:.57+.43*q;
-      const easeBack=bare?1-.97*ease((y-1025)/225):1;
-      const a=w*(dx*roll-shrink),v=-w*dy*easeBack,r=w*(dz*q+f*(25-27*(inter/h)**2));
+      let a,v,r;
+      if(cut){
+        // Sweep the fitted silk along the upper arm. The seam nearest
+        // the body settles towards the ribs, while the free hem swings
+        // outwards and drops a little under its own weight.
+        const t=q*q*(2-q),weight=w*strength,arm=clamp((y-688)/(hem-688));
+        const swing=sweep*ease((q-.15)/.8);
+        const hang=loose?35+39*max(0,-side*inter):0;
+        const center=shoulderX+travel;
+        const fold=loose?1-ease((y-hem+126)/(1254-hem+126)):1-ease((y-hem+18)/(1254-hem+18));
+        const extension=loose?.58:.94;
+        const anchor=loose?1:right?ease((x-886)/77):ease((544-x)/84);
+        a=weight*(t*(center-mid)*extension+(x-mid)*(sqrt(1-swing*swing)-1))*(loose?1:.088+.912*fold)*anchor;
+        v=-weight*fold*(t*(737+drop-hem+hang)-swing*(x-mid))*anchor;
+        const lip=1-ease((y-hem+(loose?31:-12))/(loose?132:53));
+        const front=94+depth*arm*(loose?.22:.97)+(84+18*q)*sqrt(max(0,1-inter*inter));
+        r=weight*ease((q-.018)/.48)*(front-frontZ)*lip;
+        // Rest the fabric against the inside of the returning forearm,
+        // also when the elbow points outwards and the wrist lies behind it.
+        const bx=x+a-elbow.x,by=y-v+elbow.y;
+        const along=clamp((bx*ux+by*uy)/denom);
+        const d2=sq(bx-along*ux)+sq(by-along*uy);
+        if(d2<141*141){
+          const behind=elbow.z+uz*along-57;
+          r-=max(0,z+r-behind)*ease((141-sqrt(d2))/83)*strength;
+        }
+      }else{
+        const shrink=(x-mid)*.18*q*f;
+        const roll=.57+.43*q;
+        a=w*(dx*roll-shrink);v=-w*dy;r=w*(dz*q+f*(25-27*(inter/h)**2));
+      }
       if(obj.parent===clothes){
         pos.setXYZ(i,x+a,-y+v,z+r);
       }else{
@@ -721,14 +974,17 @@ window.makePortrait=function(canvas,initialHair){
     // Upgrading the same look must not reset a blink, grip or costume.
     if(outfit===id)return;
     outfit=id;gusset.value.set(0,0,0,0);
+    lining.visible=!!patterns[id].skin;
     clearMeshes(clothes);clearMeshes(jewels);clearMeshes(pendantSolid);
     clearMeshes(ornaments);
     const cut=cuts[id]||patterns[id].cut;
     fixedGem=!!details.fixedGem;
-    torso=!cut ? baseTorso : [...baseTorso.slice(0,2),...cut.map(([y,l,r])=>[y,l,r,...sections(baseTorso,y).slice(3)])];
+    torso=!cut ? baseTorso : [...baseTorso.slice(0,4),...cut.map(([y,l,r])=>[y,l,r,...sections(baseTorso,y).slice(3)])];
     tailorMask(id,torso);
-    fitHair();settleLocks();
-    shell(clothes,'Tailored bodice '+id,torso,116,torsoZ,(x,y,a)=>y<589?[684+a*43,558,0]:[455+a*115,783+(y-589)*.64,0],atelier?.fabric??hairMat,(x,y)=>[x,y<543?545+.1*(y-450):y]);
+    fitHair();
+    shell(clothes,'Tailored bodice '+id,torso,116,torsoZ,(x,y,a)=>y<589?[684+a*43,558,0]:[455+a*115,783+(y-589)*.64,0],atelier?.fabric??hairMat,neckUV);
+    fringe(clothes.children[0]);
+    bindNeck();settleLocks();
     dressedZ=tailoring.fit({id,clothes,ornaments,sections,torso,surface,fabric:atelier?.fabric??hairMat,coatZ,paintMat,skull,details});
     atelier?.tailor(id);fitUpperArms();
     const [px,py]=details.pin;
@@ -739,7 +995,6 @@ window.makePortrait=function(canvas,initialHair){
     if(moments?.views)moments.views.render();else renderer.render(scene,camera);
   }
   function breeze(speed){wind=clamp((speed||0)/35)}
-  const ease=v=>{v=clamp(v);return v*v*(3-2*v)};
   function blinkAt(time,center,length=1){
     const d=(time-center)/length;
     return d<0?ease(1+(d+.014)/.088):1-ease((d-.021)/.147);
@@ -922,7 +1177,7 @@ window.makePortrait=function(canvas,initialHair){
     pendant.rotation.z=fixedGem?0:.009*sin(t*1.82)+.022*x-.045*turn+.035*r.bow+.21*drag+.24*trail;
     sparkle.scale.setScalar(.06+.83*pow(max(0,cos(shine-1.62)),12)+nod*.63+(hover==='gem'?.89:0));
     claspLight.scale.setScalar(.08+.67*pow(max(0,cos(shine-2.36)),13)+happy*.65+(hover==='clasp'?.96:0));
-    settleLocks();
+    settleLocks(act.ribbonPull,act.brush);
     atelier?.pose(t,s,wind,yaw,joint.rotation.z);
     moments?.place(t,act);
   }
