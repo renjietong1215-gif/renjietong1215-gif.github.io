@@ -76,9 +76,9 @@
       ball(wand,'Wire twist',cos(a)*41,sin(a)*41,0,4.7,4.7,4,i%2?gold:honey);
     }
     pipe(wand,'Stick',[[0,42,0],[0,138,0],[0,256,0]],4.9,gold,8,8);
-    lathe(wand,'Jade grip',[[1,312],[13,304],[11,288],[12,190],[8,167],[3,167]],jade);
-    for(let y of [164,173,279,292,304])ring(wand,'Lacquer trim',0,y,0,12.5,2,gold);
-    ball(wand,'Pearl finial',0,310,0,10,13,10,pearl);
+    lathe(wand,'Jade grip',[[1,292],[8,284],[8,275],[8.4,190],[6,167],[3,167]],jade);
+    for(let y of [164,173,271,286])ring(wand,'Lacquer trim',0,y,0,8.25,1.18,gold);
+    ball(wand,'Pearl finial',0,290,0,7,9,7,pearl);
     for(let i=0;i<3;i++)ball(wand,'Pearl bead',0,58+11*i,0,5+i*.7,6,5,i===1?gold:pearl);
     const rim=mat(0xe5ba7d,.17,.39);
     const milky=mat(0xb2e1ed,.13,.12);
@@ -88,6 +88,12 @@
     for(let i=0;i<21;i++){
       const a=2*PI*i/21;
       ball(vial,'Cut flute',56*cos(a),98,56*sin(a),4,41,4,i%3?milky:rim);
+    }
+    // Narrow the fluted crystal while keeping its height and the
+    // thickness of the hand independent of the size of the bottle.
+    for(const part of vial.children){
+      part.position.x*=.833;part.position.z*=.833;
+      part.scale.x*=.833;part.scale.z*=.833;
     }
     const spheres=[];
     const shape=new T.SphereGeometry(1,34,24);
@@ -129,13 +135,20 @@
       reflect(S.landscape.scene);
       clock.value=t;light.value=['rain','stars','lamps'].includes(S.landscape.type)?.95:1.11;
       const near=face(S,664+41*b.side,455,128);
-      set(wand,...lift(mix3([497+14*sin(t*1.42),688+21*sin(t),475],near,b.hold),w,-1,1331));
-      rotate(wand,-.28-.18*b.hold,.11-.24*b.side,-.6-.12*b.hold+.056*sin(t*1.56));
-      const grip=local(wand,0,218,46);
-      h.left.place({pose:'stem',at:grip,rot:[.081,.31,.45-.053*b.sway],scale:.937});
-      const bottle=lift([808+20*cos(1.13*t),735+36*b.hold+17*sin(t*1.52),547],w,1,1427);
+      set(wand,...lift(mix3([497+14*sin(t*1.42),667+21*sin(t),592],near,b.hold),w,-1,1331));
+      // Lower the wrist and pitch the whole wand as she takes it up.
+      // The shaft always rests between the same finger pads.
+      rotate(wand,.216-.676*b.hold+.25*(1-w),.11-.24*b.side,-.6-.12*b.hold+.056*sin(t*1.56));
+      // Both hands use the same metacarpal width and wrist circumference.
+      // One precision pinch along the stick, one cylindrical grip on glass.
+      h.left.place({pose:'stemPin',at:local(wand,6.05,263.54,59.76),basis:wand,scale:1,
+        frame:[[-.177,-.921,.347],[-.376,.389,.841]],
+        pole:[221,1267,257],freedom:1-smooth(.65,1,w)});
+      const bottle=lift([812+17*cos(1.13*t),729+22*b.hold+12*sin(t*1.52),589],w,1,1427);
       set(vial,...bottle);rotate(vial,.12,-.14,-.072+.044*cos(1.96*t));
-      h.right.place({at:local(vial,33,81,67),pose:'cup',scale:.96,rot:[.013,-.296,-.358+.057*cos(t*1.43)]});
+      h.right.place({at:local(vial,67.33,83.3,52.18),pose:'vial',scale:1,
+        basis:vial,frame:[[-.39745,-.35364,.84674],[.88592,.0926,.45452]],
+        pole:[1190,1260,218],freedom:1-w});
       const rim=local(wand,0,0,8);
       const flow=[];
       for(const [i,orb] of spheres.entries()){

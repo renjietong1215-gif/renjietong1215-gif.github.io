@@ -13,7 +13,7 @@ window.makePortrait=function(canvas,initialHair){
   const pelvis=group(waist,'Spine',0,475,49);
   const axis=group(pelvis,'Torso axis'),frame=group(axis,'Chest',-650,645,0);
   const joint=group(frame,'Neck',679,-468,84),head=group(joint,'Head',-679,468,-84);
-  const state={x:0,y:0,gazeX:0,gazeY:0,turn:0,trailing:0,react:'',age:10};
+  const state={x:0,y:0,gazeX:0,gazeY:0,turn:0,trailing:0,elevation:0,orbit:0,vantage:0,react:'',age:10};
   const makeCanvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
   const atlas=makeCanvas(1254,1254),paint=atlas.getContext('2d');
   const texture=new T.CanvasTexture(atlas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
@@ -266,6 +266,13 @@ window.makePortrait=function(canvas,initialHair){
         const knot=51+39*exp(-sq((x-kx)/78)-sq((y-ky)/72))+.13*(y-ky);
         z+=(knot-(back?16:0)-z)*mix;taper*=1-mix;
       }
+      // The back wall stays inside the painted crown even from above.
+      // The thin top curls and the bow gaps must keep their silhouette.
+      if(back&&name==='Cranium'){
+        const r=clamp((227-y)/158),recess=r*r*(3-2*r)*sqrt(max(0,1-a*a));
+        z+=recess*(e-z)*.82;
+        return [x-taper,y+45*recess,z,...coords];
+      }
       return [x-taper,y,z,...coords];
     };
     surface(parent,name,detail,detail,(u,v)=>strip(u,v,false),mat);
@@ -374,7 +381,10 @@ window.makePortrait=function(canvas,initialHair){
       clearMeshes(groom);
       shell(groom,'Ringlets '+s,outline,84,(x,y,z,a)=>z+sin(.025*y+a*5)*17*(1-a*a),
         (x,y,a)=>[s===1?1087+a*29:212+a*80,704+((y-370)*.47),1],hairMat);
+      // Bind both sides. Otherwise the inside of the lock lifts out of
+      // the silhouette when she bows her head and the lens rises.
       pinLocks(groom.children[0],s);
+      pinLocks(groom.children[1],s);
       pinLocks(strands[s<0?0:1].children[0].children[0],s,true);
     }
   }
@@ -726,7 +736,7 @@ window.makePortrait=function(canvas,initialHair){
     cabochon(pendantSolid,'Drop',details.gem,true);
     claspLight.visible=!!details.clasp;
     if(details.clasp)cabochon(jewels,'Brooch',details.clasp,false);
-    renderer.render(scene,camera);
+    if(moments?.views)moments.views.render();else renderer.render(scene,camera);
   }
   function breeze(speed){wind=clamp((speed||0)/35)}
   const ease=v=>{v=clamp(v);return v*v*(3-2*v)};
@@ -813,7 +823,7 @@ window.makePortrait=function(canvas,initialHair){
     }else if(s.react)respond(s.react,max(0,s.age??10),s.side||1);
     return r;
   }
-  const moments=window.makeMoments?.({T,scene,group,root,head,frame,canvas,camera,skull,coatZ,dressArm,renderer,readOutfit:()=>outfit});
+  const moments=window.makeMoments?.({T,scene,group,root,head,frame,canvas,camera,skull,coatZ,dressArm,renderer,dye,readOutfit:()=>outfit});
   let lastPose=-1,heldTilt=0,heldYaw=0,heldPitch=0;
   function pose(t,s=state){
     const act=moments?.plan(t,s)||{},engage=act.weight||0;
@@ -918,7 +928,7 @@ window.makePortrait=function(canvas,initialHair){
   }
   function compose(){
     const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
-    // One orthographic framing, independent of what she is doing.
+    // The same portrait scale is used along the camera's orbit.
     const height=max(1224,1230*h/w);
     camera.top=(645+35)*.002;camera.bottom=camera.top-height*.002;
     camera.right=height*.001*w/h;camera.left=-camera.right;camera.updateProjectionMatrix();moments?.reproject();
@@ -927,7 +937,7 @@ window.makePortrait=function(canvas,initialHair){
     const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
     renderer.setPixelRatio(min(devicePixelRatio||1,2));renderer.setSize(w,h,false);
     compose();
-    renderer.render(scene,camera);
+    if(moments?.views)moments.views.render();else renderer.render(scene,camera);
   }
   pose(0);resize();new ResizeObserver(resize).observe(canvas);
   function avatar(){
@@ -936,5 +946,5 @@ window.makePortrait=function(canvas,initialHair){
     ctx.drawImage(canvas,canvas.width/2-span/2,0,span,span,0,0,180,180);
     return shot.toDataURL('image/webp',.93);
   }
-  return {root,pose,state,moments,colorHair,renderer,dye,avatar,wear,breeze,get outfit(){return outfit},render(){renderer.render(scene,camera)}};
+  return {root,pose,state,moments,colorHair,renderer,dye,avatar,wear,breeze,get outfit(){return outfit},render(){if(moments?.views)moments.views.render();else renderer.render(scene,camera)}};
 };

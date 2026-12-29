@@ -169,15 +169,21 @@
       rotate(glass,0,.21*sin(.9*t),.12*b.angle);
       rotate(hinge,.029*sin(2.3*t),.06*cos(1.75*t),b.angle);
       rotate(tag,.082*cos(3.74*t),.27*sin(2.08*t)+.06,b.paper);
-      const contact=local(tag,32,165,10);
-      const exit=smooth(3.49,4.52,t);
-      const retreat=mix3([955,718,519],[877,1298,436],b.lower);
-      if(t<=3.48||!b.lastContact)b.lastContact=contact;
-      const aim=mix3([1063,752,471],b.lastContact,smooth(.52,1.87,t));
-      const hand=mix3(aim,retreat,exit);
-      hand[0]-=25*sin(exit*PI);hand[2]+=84*sin(exit*PI);
-      if(b.lower<.998)h.right.place({pose:'trace',to:'reach',at:lift(hand,w,1,1409),
-        scale:.943,rot:[.28+.25*exit,-.45-.32*exit,-.72-.16*b.touch+.46*exit],curl:.21+.63*b.touch,touch:true});
+      const contact=local(tag,25,169,-8);
+      // Aim at the resting position of the tag, not at the off-screen
+      // position of the arriving bell. Its swing remains in the target.
+      contact[0]-=921*(1-w);
+      const exit=smooth(3.47,4.64,t);
+      if(t<3.5||!b.lastContact)b.lastContact=contact;
+      // Bring the elbow back toward the ribs on release, even when
+      // the visitor has pulled the chime all the way to either side.
+      const up=win(t,.32,1.88,3.54,6.37)*smooth(.13,.81,w);
+      const hand=mix3([886,1355,572],b.lastContact,up);
+      hand[0]+=104*sin(PI*up)+exit*18*up+113*(1-up);
+      hand[2]-=51*sin(PI*up);
+      if(b.lower<.998)h.right.place({pose:'easeOut',to:'point',at:hand,
+        frame:[[.48-.67*up-.11*b.touch,-.34-.59*up,.775-.39*up],[.62,.225,-.963]],
+        scale:1,curl:.95*b.touch+.05,touch:true,pole:[965+151*up,1315,166],freedom:1});
       else h.right.hide();
       glow.material.opacity=b.ring*(.36+.35*cos(t*11));
       const point=local(tag,0,101,8);
@@ -249,7 +255,7 @@
       const width=632-227*knot-90*open;
       const p=u*PI*10.6+.56*wave+.65*cos(5*v)+s*s*1.5+.49*sin(17*u+6*v-2.1*b.t)*air;
       const r=cos(p)+.2*sin(2*p)+.13*cos(2.7*p);
-      const z=428+(33-22*knot)*r+32*wave+(1-u)*74*s;
+      const z=429+(33-22*knot)*r+32*wave+(1-u)*74*s-232*smooth(.001,.68,s);
       const shade=.86+.094*r-.073*sin(p+.6)+.049*sin(v*38-1.2*b.t+p)+.11*open;
       return [x-width*(1-u),y,z,shade];
     }
@@ -259,8 +265,8 @@
       S.pipe(clasp,'Twisted cord',[[-382,-55+6*i,-46],[-290,-8+5*i,-9],[-154,23+6*i,-1],[-63,18+6*i,9],[1,-5+7*i,3]],3.5,i?loop:S.gold,40,7);
     }
     const tassel=fringe(S,clasp,114,0xb47755);
-    const setting=S.ring(clasp,'Ornate clasp',1,-4,2,25,3,S.gold);setting.rotation.x=.04;
-    for(let i=0;i<7;i++)S.ball(clasp,'Daisy',1+14*sin(i*2*PI/7),-4+14*cos(i*2*PI/7),8,7.5,8,6.1,S.ivory);
+    const setting=S.ring(clasp,'Ornate clasp',1,-4,2,28.45,3.66,S.gold);setting.rotation.x=.04;
+    for(let i=0;i<7;i++)S.ball(clasp,'Daisy',1+16.2*sin(i*2*PI/7),-4+16.2*cos(i*2*PI/7),8,8.35,9.09,6.25,S.ivory);
     S.ball(clasp,'Seed pearl',1,-4,12,10,10,8,S.gold);
     function enter(a){a.state.open=0;a.state.v=0}
     function pose(a){
@@ -302,14 +308,19 @@
       set(clasp,x-12,y,z+35);
       set(tassel,-8,10,0);
       tassel.rotation.z=.24*b.wind*sin(t*2.71)+.33*b.twitch+.38*sin(8.53*b.open)*(1-b.open);
-      const p=local(clasp,3,-32,10);
-      const hand=mix3([369,732,492],p,b.tug);
-      hand[0]+=54*sin(PI*b.tug);
-      hand[1]+=481*b.back;
-      hand[2]+=12+74*(1-b.tug);
-      if(b.back<.99)h.left.place({pose:'ease',to:'bowl',curl:.35+.54*b.tug,
-        at:lift(hand,w,-1,1398),touch:true,scale:.95,
-        rot:[.13,.28+.11*b.tug,.78+.47*b.tug+.39*b.open-.42*b.back],bend:.085*b.tug});
+      // Reach around the embroidered edge with her right palm outward.
+      // An open thumb travels in front of the braid, four pads behind it.
+      const p=local(clasp,8,-14,13);
+      const reach=win(t,.46,1.96,9.35,11.64),wrap=win(t,1.48,2.36,8.68,9.7);
+      const arm=reach*smooth(.09,.75,w),unfold=1-arm;
+      const hand=mix3([359,1452,581],p,arm);
+      hand[0]+=37*sin(PI*arm)-41*unfold;
+      hand[1]-=24*sin(PI*arm);
+      hand[2]-=36*sin(PI*arm)+9*wrap+5*(1-wrap);
+      if(t<11.76)h.left.place({pose:'float',to:'gather',curl:.14+.86*wrap,
+        at:hand,anchor:[4,-40,-45],scale:1,pole:[312+57*b.open+47*unfold,1290,195],
+        frame:[[-.16-.215*b.open-.32*unfold,-.96+.58*unfold,.32+.404*unfold],[-.58,.11,-.86-.19*unfold]],
+        freedom:1,stroke:[.033*wrap,.04*wrap,0,.026*b.twitch]});
       else h.left.hide();
       mark('curtain',clasp,0,9,2,112,147);
       mark('voile',bank,x-102,y-281,z,165,277);

@@ -1,5 +1,5 @@
 // A writing slope and a brass orrery. The contact surface, nib and ink share
-// a single transform. Positive Z on the desk is away from the reader.
+// a single transform with a diagonal leather notebook.
 (()=>{
   'use strict';
   const {PI,cos,sin,min,max,abs,sqrt,exp}=Math;
@@ -20,14 +20,44 @@
       glow.addColorStop(0,'#351c1db7');glow.addColorStop(.62,'#31161795');glow.addColorStop(1,'#37171b00');
       c.fillStyle=glow;c.fillRect(0,0,w,H);
     });
-    surface(slope,'Rosewood writing desk',4,4,(u,v)=>[(u-.5)*3000,0,(v-.5)*554],flat(0xffffff,{map:grain,side:S.T.DoubleSide}));
-    S.roundBox(slope,'Edge of desk',0,46,259,2998,94,33,6,S.walnut);
+    const side=name==='Open notes';
+    surface(slope,'Rosewood writing desk',4,4,(u,v)=>[side?u*1450-490:(u-.5)*3000,0,(v-.5)*(side?1240:554)],flat(0xffffff,{map:grain,side:S.T.DoubleSide}));
+    if(side){
+      // The rosewood veneer is the contact surface. Sink the frame
+      // beneath it so orbiting the camera never shows coplanar faces.
+      S.roundBox(slope,'Desk apron',227,46.2,0,1434,90,1240,9,S.walnut);
+      const blue=tex(868,1040,(q,W,H)=>{
+        const glow=q.createRadialGradient(712,182,61,501,586,749);
+        glow.addColorStop(0,'#515772');glow.addColorStop(.55,'#303852');glow.addColorStop(1,'#21263d');
+        q.fillStyle=glow;q.fillRect(0,0,W,H);
+        let r=8;
+        for(let i=0;i<26611;i++){
+          const x=(r=r*16807%2147483647)%W,y=(r=r*16807%2147483647)%H;
+          q.fillStyle=i%2?'#fff1c720':'#24182428';q.fillRect(x,y,1.36,1.8);
+        }
+        q.strokeStyle='#e0b77b';q.lineWidth=1.77;q.strokeRect(20,20,W-40,H-40);
+        q.strokeStyle='#c7a58899';q.lineWidth=1;q.strokeRect(27,27,W-54,H-54);
+        for(const sx of [-1,1])for(const sy of [-1,1]){
+          q.save();q.translate(sx===1?22:W-22,sy===1?22:H-22);q.scale(sx,sy);
+          q.strokeStyle='#f0ce9c';q.lineWidth=2;
+          q.beginPath();q.arc(7,7,72,0,1.571);q.stroke();
+          q.beginPath();q.moveTo(0,38);q.bezierCurveTo(14,85,73,-10,32,29);q.bezierCurveTo(-10,73,85,14,38,0);q.stroke();
+          q.fillStyle='#ffe3b2';q.beginPath();q.arc(22,22,4,0,6.29);q.fill();q.restore();
+        }
+        q.save();q.translate(W/2+11,H/2+13);q.rotate(1.106);
+        q.shadowColor='#0b091a';q.shadowOffsetY=17;q.shadowBlur=37;q.fillStyle='#181628';
+        q.fillRect(-379,-239,758,478);q.restore();
+      });
+      S.roundBox(slope,'Desk mat binding',-9,-4,0,867,8,1041,4,S.mat(0x3a3859,.81));
+      const mat=flat(0xffffff,{map:blue,side:S.T.DoubleSide});
+      surface(slope,'Tooled leather',2,2,(u,v)=>[(u-.5)*866-9,-9.21,(v-.5)*1039],S.receiver(mat,true));
+    }else S.roundBox(slope,'Edge of desk',0,46,259,2998,94,33,6,S.walnut);
     return slope;
   }
   register('write',17.8,[.1,1.88,.52,1.25,2.07],(S,parent,h)=>{
     const {T,table,set,local,rotate,mat,flat,mesh,lathe,ball,pipe,ring,joint,surface,tex,smooth,blink,windowed:win,clamp,gold,pearl}=S;
     const top=desk(S,parent,'Open notes');
-    const book=joint(top,'Personal notebook',-19,-26,0);book.rotation.y=.137;
+    const book=joint(top,'Personal notebook',-7,-36,0);book.rotation.y=-1.106;
     const leather=mat(0x304164,.58,.09),paper=flat(0xffefd7),edge=mat(0xc49461,.68,.19);
     S.roundBox(book,'Leather cover',0,19,0,755,9,474,5,leather);
     S.roundBox(book,'Gilt edges',0,9,0,737,19,459,7,edge);
@@ -62,82 +92,121 @@
       c.fillText('σ = ρ⁻¹',111,576);c.fillText('Δρ / ρ₀',349,576);
       c.fillStyle='#4c526dbd';c.font='italic 20px Georgia, serif';
       c.fillText('Magnetotransport',96,647);
-      c.font='italic 32px Georgia, serif';c.fillText('H = H₀ + V',731,178);
-      c.font='italic 24px Georgia, serif';c.fillText('ε(k)  ·  Fermi surface',729,244);
+      c.font='italic 32px Georgia, serif';c.fillText('Δρ  =  ρ(B) − ρ(0)',687,178);
+      c.font='italic 24px Georgia, serif';c.fillText('Linear magnetoresistance',678,242);
       const g=c.createLinearGradient(491,0,663,0);
       g.addColorStop(0,'#b36d3700');g.addColorStop(.29,'#8a644816');g.addColorStop(.47,'#60381f5a');g.addColorStop(.51,'#66403282');g.addColorStop(.59,'#87583324');g.addColorStop(1,'#fdccae00');
       c.fillStyle=g;c.fillRect(0,0,w,H);
+      const shade=c.createLinearGradient(0,0,0,H);
+      shade.addColorStop(0,'#dfb6914d');shade.addColorStop(.21,'#ffeec155');shade.addColorStop(.81,'#ebe6f415');shade.addColorStop(1,'#bfa19849');
+      c.fillStyle=shade;c.fillRect(0,0,w,H);
     }
     const base=tex(1152,736,page),ink=tex(1152,736,(c)=>c.drawImage(base.image,0,0));
-    ink.generateMipmaps=false;ink.minFilter=T.LinearFilter;
+    ink.generateMipmaps=true;ink.minFilter=T.LinearMipmapLinearFilter;
     const draw=ink.image.getContext('2d');
     const paperHeight=x=>-2-9*sin(abs(x)*PI/365);
     surface(book,'Pages facing the reader',60,4,(u,v)=>{
-      const x=365-730*u;
-      return [x,paperHeight(x),(1-2*v)*226,u,v];
-    },S.receiver(flat(0xffffff,{map:ink,side:T.DoubleSide})));
+      const x=730*u-365;
+      return [x,paperHeight(x),(2*v-1)*226,u,v];
+    },S.receiver(flat(0xffffff,{map:ink,side:T.DoubleSide}),true));
     const pen=joint(parent,'Fountain pen');
-    lathe(pen,'Barrel',[[.6,0],[6,-17],[12,-42],[11,-68],[14,-106],[13,-255],[10,-284],[0,-291]],leather,28);
+    lathe(pen,'Barrel',[[3,-26],[9,-36],[8.9,-74],[10,-98],[11,-236],[9,-267],[0,-270]],leather,28);
     lathe(pen,'Nib',[[.5,0],[7,-10],[8,-16],[5,-27],[4,-32]],gold,13);
-    for(const y of [-37,-46,-111,-118,-246,-258,-280])ring(pen,'Gold band',0,y,0,y> -50?11:13,2,gold);
-    pipe(pen,'Clip',[[0,-278,9],[0,-264,20],[0,-178,17],[0,-172,14]],2.94,gold,20,6);
-    ball(pen,'Tip',0,-287,0,8,6,8,pearl);
-    function line(u){
-      // Two continuous paths separated by an actual pen lift.
-      const t=2*PI*u;
-      const radius=1+.13*cos(4*t)+.04*sin(6*t);
-      return [839+105*cos(t)*radius,428+64*sin(t)*radius];
+    for(const y of [-38,-42,-89,-95,-229,-234,-259])ring(pen,'Gold band',0,y,0,y> -50?9.3:10.86,1.4,gold);
+    pipe(pen,'Clip',[[0,-265,7],[0,-251,15],[0,-185,14],[0,-175,11]],2.5,gold,20,6);
+    ball(pen,'Tip',0,-268,0,8,6,8,pearl);
+    // Reader at the left-hand edge of the shot, writing along her own
+    // horizontal. The graph and the new line are inked in page coordinates.
+    const signature=[
+      [2.67,3.22,[[685,299],[675,336],[657,374],[699,370],[685,299]]],
+      [3.47,4.09,[[715,369],[720,340],[733,321],[747,327],[742,347],[730,351],[719,349],[713,381]]],
+      [4.36,4.99,[[812,328],[801,340],[790,350],[780,345],[780,334],[789,326],[801,335],[815,348],[829,349]]],
+      [5.31,5.64,[[857,305],[851,375]]],
+      [5.89,6.32,[[872,366],[879,343],[888,315]]],
+      [6.49,7.18,[[882,316],[908,318],[908,333],[885,342],[907,342],[915,352],[902,365],[872,365]]],
+      [7.39,7.76,[[936,308],[930,375]]],
+      [9.65,10.45,[[719,444],[717,484],[716,554],[894,554],[987,555]]],
+      [10.95,12.8,[[752,471],[763,478],[797,507],[834,538],[849,540],[900,502],[948,468],[971,453]]],
+      [13.18,13.72,[[957,581],[962,565],[967,569],[964,573],[959,574],[968,574],[967,580],[957,581]]]
+    ].map(([t,end,pts])=>({t,end,path:new T.CatmullRomCurve3(pts.map(([x,y])=>new T.Vector3(x,y,0)),false,'catmullrom',.21)}));
+    function xy(stroke,u){
+      const p=stroke.path.getPointAt(clamp(u));return [p.x,p.y];
     }
-    const next=u=>[733+233*u,552+9*cos(22*u)+7*cos(144*u)-.41*u];
-    function chalk(fn,f,stroke){
-      if(!f)return;
-      draw.strokeStyle=stroke;draw.lineWidth=3.15;draw.lineCap='round';draw.lineJoin='round';
-      draw.beginPath();draw.moveTo(...fn(0));
-      for(let i=1;i<=f*171;i++)draw.lineTo(...fn(i/171));
-      draw.lineTo(...fn(f));draw.stroke();
+    function inkLine(stroke,progress){
+      if(progress<=0)return;
+      draw.strokeStyle='#233e66';draw.lineWidth=4.22;draw.lineCap='round';draw.lineJoin='round';
+      draw.beginPath();draw.moveTo(...xy(stroke,0));
+      for(let i=1;i<72*progress;i++)draw.lineTo(...xy(stroke,i/72));
+      draw.lineTo(...xy(stroke,progress));draw.stroke();
     }
-
-    function enter(a){a.state.clues=[];a.state.stamp=''}
+    function follow(b,t){
+      b.progress=signature.map(s=>smooth(s.t,s.end,t));
+      for(const [i,path]of signature.entries()){
+        if(t<path.t){
+          const last=signature[i-1],start=xy(path,0);
+          const lift=smooth(last?.end??1.72,path.t,t);
+          b.aim=mix3(last?xy(last,1):[631,386],start,lift);
+          b.raise=(i===0?74*(1-lift):0)+(i===7?54:12)*sin(PI*lift);
+          return;
+        }
+        if(t<=path.end){b.aim=xy(path,b.progress[i]);b.raise=0;return}
+      }
+      const pause=smooth(13.72,14.85,t);
+      b.aim=mix3(xy(signature.at(-1),1),[1007,490],pause);b.raise=56*pause;
+    }
+    function enter(a){
+      a.state.clues=[];a.state.stamp='';a.state.facing='desk';
+      S.views.loadAtlas();
+    }
     function pose(a){
       const {state:b,t}=a,q=elapsed(a,'dot');
-      b.first=smooth(2.68,6.74,t);b.second=smooth(9.96,13.72,t);
-      b.slide=smooth(7.89,9.91,t);
-      b.aim=mix3(line(b.first),next(b.second),b.slide);
-      const muse=win(t,6.71,7.47,8.52,9.74);
-      const admire=win(t,13.78,14.73,15.33,16.24);
-      b.raise=1-smooth(1.54,2.68,t)+muse+.62*smooth(13.72,14.77,t);
-      const thought=win(q,0,.36,.8,1.49);
-      const u=(b.aim[0]-835)/138;
-      return {look:-.33-.16*u+.71*muse+.38*admire,down:.95-.92*muse,
-        gazeX:-.32-.24*u+1.01*muse+.37*admire,gazeY:.95-.98*muse,
-        focus:.95-.81*muse-.19*admire,tilt:.017+.032*u+.067*muse-.04*admire,
-        neck:.153-.179*muse-.06*admire,spine:.029-.047*muse,
-        torso:-.048+.087*muse,lean:.162-.107*muse-.05*admire,
-        shift:-24+44*muse,sink:-9+3*cos(t*2.09)+6*muse,
-        blink:max(blink(t,.63),blink(t,2.91),blink(t,6.83),blink(t,9.38),blink(t,13.72),blink(q,.29)),
-        smile:.06+.19*muse+.28*admire+.21*thought,brow:.22*muse+.21*thought,inhale:.78*muse,purse:.28*muse};
+      follow(b,t);
+      b.think=win(t,7.74,8.41,8.88,9.62)+win(t,13.98,14.88,15.73,16.88);
+      b.line=smooth(8.37,9.86,t);
+      return {gazeX:.76,look:.84,down:.94,gazeY:.94,focus:.85,neck:.112,tilt:-.069,
+        blink:max(blink(t,.72),blink(t,3.42),blink(t,7.82),blink(t,9.38),blink(t,13.77),blink(q,.22)),
+        smile:.11+.21*b.think,inhale:.71*b.think,lean:.08};
     }
     function place(a,mark){
       const {w,state:b,t}=a;
-      const rest={origin:[717,1172+563*(1-w),852],angle:.076,clearance:6,book};
-      set(top,...rest.origin);rotate(top,rest.angle,0,0);
-      book.position.y=55;book.rotation.x=.184;
+      const slide=smooth(.13,.83,w);
+      if(!S.views.alt){top.visible=pen.visible=false;h.left.hide();h.right.hide();return}
+      top.visible=true;
+      // During the change of view the chair, table and model share one
+      // coordinate frame, so the far shoulder never swings across the book.
+      const yaw=S.views.alt.body-1.451;
+      const [cx,cy,cz]=local(S.views.chest);
+      const origin=[cx+532*cos(yaw)-67*sin(yaw),cy+558,cz-532*sin(yaw)-67*cos(yaw)];
+      const rest={origin,angle:.035,yaw,clearance:1,book};
+      set(top,...origin);rotate(top,rest.angle,yaw,0);
       const [u,v]=b.aim;
-      const x=365-u*730/1152,z=226-v*452/736;
-      const nib=local(book,x,paperHeight(x)-.8,z);
-      const writing=1-clamp(b.raise);
-      const aim=offset(nib,81*b.raise,-225*b.raise,-71*b.raise);
-      set(pen,...aim);
-      rotate(pen, .22+.026*cos(6.3*t)+.25*b.slide,-.07,.44-.26*b.raise+.091*sin(4.23*t)*writing);
-      h.left.place({pose:'pencil',at:local(pen,5,-129,51),rest,scale:.91,
-        rot:[-.45+.12*b.raise,.37+.00077*(u-840)+.24*b.slide+.022*sin(t*7),-.505+.94*b.raise+.048*cos(4.23*t)],bend:.056*writing*sin(6*t)});
-      const hold=local(book,107,-30.8-.46*cos(t*1.43),-59);
-      h.right.place({pose:'ease',to:'bowl',at:hold,scale:.931,curl:.112,
-        rot:[-1.15,-.32,.404-.022*sin(.74*t)],touch:true,rest});
-      const key=[Math.floor(b.first*180),Math.floor(b.second*180),b.clues.length].join('/');
+      const x=u*730/1152-365,z=v*452/736-226;
+      const nib=local(book,x,paperHeight(x)-.7-b.raise,z);
+      const inkMotion=cos(t*4.2)*.02;
+      // Let the outer pad glide over the arched leaf as the nib moves
+      // from the gutter to the flatter portion beside the page edge.
+      const pitch=.166+.041*cos((x+17)*PI/365)-.00253*b.raise-.022*b.line;
+      // The long axis of the fountain pen passes through the thumb-index
+      // web. Its lower end rests between the first two fingertips.
+      const a0=[66.89,-15.706,-98.987],a1=[16.126,-35.438,-64.085];
+      if(w>.16){
+        h.left.place({pose:'penGrip',at:nib,anchor:a0,scale:.95,basis:top,
+          frame:[[.92745,pitch,-.344+inkMotion+.17*b.line],
+            [.33785,-.758,.608+.001*b.raise]],
+          shoulderAt:S.views.shoulder(-1),rest:{...rest,orient:1}});
+        const axis=S.P(...h.left.pad(...a1)).sub(S.P(...nib)).normalize();
+        pen.quaternion.setFromUnitVectors(S.P(0,-1,0),axis);
+        set(pen,...nib);
+        const hold=local(book,-245+12*b.line+27*(1-slide),-40,83+8*b.think);
+        h.right.place({pose:'blotter',at:hold,basis:top,scale:.95,
+          frame:[[.89,.048,.436-.04*b.think],[.08,-1,.061]],
+          shoulderAt:S.views.shoulder(1),onPaper:true,rest:{...rest,orient:-1}});
+      }else{h.left.hide();h.right.hide()}
+      pen.visible=w>.16;
+      const key=b.progress.map(f=>Math.round(f*820)).join('.')+'-'+b.clues.length;
       if(key!==b.stamp){
         draw.drawImage(base.image,0,0);
-        chalk(line,b.first,blueInk);chalk(next,b.second,blueInk);
+        signature.forEach((s,i)=>inkLine(s,b.progress[i]));
         for(const [x,y]of b.clues){
           draw.strokeStyle='#b34551';draw.lineWidth=3;draw.beginPath();
           draw.ellipse(x,y,19,14,-.23,0,2*PI);draw.stroke();
@@ -145,8 +214,8 @@
         }
         ink.needsUpdate=true;b.stamp=key;
       }
-      mark('nib',pen,0,-152,0,74,124);
-      mark('note',book,0,-21,1,421,139);
+      if(pen.visible)mark('nib',pen,0,-97,0,94,114);
+      mark('note',book,0,-21,1,358,218);
       S.response.writing={p:position(S,nib),flash:elapsed(a,'dot')};
     }
     function tap(a,z){
@@ -158,8 +227,8 @@
       }
       return true;
     }
-    return {pose,place,enter,tap};
-  },[637,1008,899,452]);
+    return {pose,place,enter,tap,get ready(){return S.views.ready}};
+  });
   register('orrery',17.2,[.18,1.71,.57,1.07,1.85],(S,parent,h)=>{
     const {T,set,local,rotate,mat,flat,mesh,ball,ring,pipe,lathe,joint,tex,table,smooth,blink,windowed:win,clamp,gold,pearl}=S;
     const bench=desk(S,parent,'The window ledge');
@@ -239,8 +308,8 @@
       }
       planets.push({track,path,height,planet,size,speed,offset});
     }
-    const crank=joint(base,'Winding handle',272,-255,141);
-    pipe(base,'Neck of the crank',[[173,-46,0],[267,-108,0],[279,-238,4],[272,-255,141]],10.76,brass);
+    const crank=joint(base,'Winding handle',272,-315,141);
+    pipe(base,'Neck of the crank',[[173,-46,0],[267,-108,0],[279,-281,4],[272,-315,141]],10.76,brass);
     ball(crank,'Crank wheel',0,0,-4,29,29,13,lapis);
     pipe(crank,'Lever',[[0,0,2],[27,0,1],[55,0,7],[55,0,62]],6,gold,12,8);
     const knob=ball(crank,'Sapphire handle',55,0,73,19,19,27,inlay);
@@ -277,8 +346,9 @@
       orb.emissiveIntensity=.64+1.12*b.light+.19*cos(t*3.23);
       core.material.opacity=.24+.53*b.light;
       const tip=local(knob);
-      h.right.place({at:offset(tip,21,5,38),pose:'stem',scale:.93,
-        rot:[.24+.22*cos(b.crank),-.37+.068*sin(b.crank),.035+.108*sin(b.crank)],rest});
+      h.right.place({at:tip,pose:'dial',anchor:[3,-32,-48],scale:1,
+        frame:[[-.61,-.29+.2*sin(b.crank),.76],[.76,-.39+.16*cos(b.crank),.64]],
+        pole:[1214,998,408],freedom:1,rest:{...rest,free:true}});
       mark('crank',table,...tip,106,104);
       for(const {track,path,height,planet,size,speed,offset}of planets){
         track.rotation.y=offset+speed*b.theta;

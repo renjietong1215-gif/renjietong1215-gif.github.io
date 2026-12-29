@@ -81,9 +81,11 @@ window.SakuraMoves=(()=>{
       const arc=.21*sin(t*1.64)+b.beat;
       const center=[306+15*sin(t*2)-106*b.beat+49*b.settle,476+84*b.settle+9*cos(t*2.01)+6*b.nod,567+26*sin(2.8*t)];
       const fingers=b.beat+.045*sin(t*3);
-      const k=h.left.place({pose:'hello',to:'ease',at:lift(center,w,-1),scale:.927,
-        rot:[PI-.29-.17*(1-w)+.085*cos(t*2.7),-.206+.08*sin(t*2.3),1.76+arc*.53+.71*b.beat-.54*(1-w)],
-        curl:.16+.66*b.settle+.09*sin(t*3),stroke:[.044*sin(6*t),fingers*.38,fingers*.53,fingers*.61]});
+      const tilt=-.14-arc*.64-.46*b.beat;
+      const k=h.left.place({pose:'easeOut',to:'spread',at:lift(center,w,-1,1446),scale:1,
+        frame:[[tilt,-.92*w+.24*(1-w),.13+.68*(1-w)],[-.25-.19*b.beat-.38*b.settle,.09,-1]],
+        freedom:.92,pole:[353,1251,193],curl:w*(.918-.55*b.settle+.053*sin(2.71*t)),
+        stroke:[.031*sin(6*t),fingers*.24,fingers*.39,fingers*.52]});
       mark('greet',table,...offset(k[1],0,88),119,145);
       S.response.waft={p:position(S,k[0]),force:.24*b.wave,dir:-1};
     }
@@ -118,9 +120,11 @@ window.SakuraMoves=(()=>{
     function place(a,mark){
       const {state:b,w,t}=a;
       const tip=face(S,812-8*b.rest,399+65*(1-b.rest)+3*b.slip,20+81*(1-b.rest));
-      const z=-1.262-.13*b.rest-.046*sin(t*.87);
-      const fingers=h.right.place({pose:'ease',to:'bowl',curl:.15+.21*b.rest,
-        at:lift(tip,w,1,1326),rot:[.12,-.565,z+.44*(1-w)],scale:.959,touch:true});
+      const side=.21+.065*sin(t*.89)+.13*b.rest;
+      const fingers=h.right.place({pose:'easeOut',to:'restCheek',curl:w*(.73+.27*b.rest),
+        at:offset(lift(tip,w,1,1542),0,0,179*sin(PI*w)),scale:1,touch:true,pole:[1081,1226,160+164*w*w],freedom:1-.12*w,
+        frame:[[-side,.1-1.06*w,.54-.86*w],[.83,.06,.72]],
+        stroke:[0,.026+.033*b.rest,.063*b.rest,.078*b.rest]});
       mark('doze',table,...offset(fingers[1],-62,29),215,192);
       S.response.dream={p:position(S,offset(fingers[0],98,-35)),rest:b.sleep,wake:b.stir};
     }
@@ -158,8 +162,12 @@ window.SakuraMoves=(()=>{
       const hinge=local(head,right?887:412,right?403:458,175);
       const path=offset(hinge,sign*(b.tug*21-32*b.slide+16*sin(b.slide*PI)),267*b.slide-10*b.tug+4*sin(t),55+156*b.slide);
       const g=right?h.right:h.left;
-      const tips=g.place({pose:'ease',to:'bowl',curl:.21+.46*b.tug,touch:true,at:lift(path,w,sign),
-        bend:.023+.036*b.tug,rot:[-.06,-sign*(.653-.438*b.slide),-sign*(.75+.1*b.lift-.28*b.slide)],scale:.9});
+      const take=win(t,.78,1.89,8.26,9.58);
+      const tips=g.place({pose:'float',to:'ribbonPin',curl:take*(1-.71*b.slide),at:offset(lift(path,w,sign,1512),0,0,174*sin(PI*w)),
+        anchor:[21+19*b.slide,-42,-53+23*b.slide],scale:1,
+        pole:[655+sign*432,1262,171+192*w*w],freedom:1-.06*w,
+        frame:[[-sign*(.33+.22*b.slide),-.93*w+.08*(1-w),.59-.93*w+.41*b.slide],[sign*.88,.03,.61]],
+        stroke:[.059*b.tug,.04*b.tug,.03,.036]});
       mark('bow',table,...offset(tips[0],sign*14,13),123,111);
       S.response.twirl={p:position(S,tips[0]),tug:b.tug,slide:b.slide,sign};
     }

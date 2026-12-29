@@ -1,5 +1,5 @@
 // Gestures anchored to the window. All paths use the same coordinate system
-// as the fingertip solver. Camera framing is independent of the gesture.
+// as the fingertip solver. The pane is behind the standing portrait.
 (()=>{
   'use strict';
   const {PI,sin,cos,min,max,sqrt,exp,abs}=Math;
@@ -8,7 +8,7 @@
   // A drawn path owns its own pane and material. No image of the guest and
   // no persistent drawing canvas are kept after the animation.
   function glass(S,parent,h,mode){
-    const {T,table,P,windowed:win,blink,smooth,clamp,mix,tex,flat,mesh,joint,set}=S,star=mode==='stars',mist=mode==='mist';
+    const {T,table,P,windowed:win,blink,smooth,clamp,mix,tex,flat,mesh,joint,set,local}=S,star=mode==='stars',mist=mode==='mist';
     const group=joint(parent,'Rain and light on the window');
     const sky=[
       [[-113,47],[-68,72],[-37,11],[8,22],[33,-58],[92,-71],[118,-4]],
@@ -19,7 +19,7 @@
       [[-94,-18],[-91,-80],[-42,-49],[-4,-52],[41,-45],[85,-87],[88,-18],[106,10],[91,58],[30,79],[-33,79],[-90,58],[-106,16],[-94,-18]]
     ];
     const paths=star?sky:trace;
-    const count=256,hub=[1058,421,624],scale=1.1;
+    const count=256,hub=[966,398,-258],scale=1.35;
     const paths3=paths.map((list,i)=>{
       const curve=new T.CatmullRomCurve3(list.map(pt=>P(...pt,0)),false,'catmullrom',.48);
       const pts=[];
@@ -55,18 +55,19 @@
     });
     const track=halo(S,group,star?0xffdf9c:0xe1f8ff,79);
     function enter(a){
+      a.state.facing='window';S.views.loadAtlas();
       a.state.n=mist?1:0;a.state.start=0;a.state.drawn=-1;a.state.spark=-9;
     }
     function pose(a){
       const {state:b,t}=a,d=t-b.start,side=b.n;
       const path=paths3[side],n=paths[side].length-1;
-      const progress=smooth(1.65,star?7.91:7.36,d);
+      const progress=smooth(2.61,star?8.46:8.06,d);
       // Slow down and rest on each star as the fingertip finds its next mark.
       const step=min(n-1,Math.floor(progress*n)),fraction=progress*n-step;
       b.u=star?(step+smooth(.075,.92,fraction))/n:progress;
       const i=min(count-1,Math.floor(b.u*count));
       b.xy=mix3(path[i],path[i+1],b.u*count-i);
-      const release=win(d,star?8.16:7.66,9.26,24,26);
+      const release=smooth(star?8.57:8.16,10.61,d);
       b.release=release;
       const lower=smooth(9,10.73,d),wish=win(d,8.23,8.93,10.2,11.86);
       const x=b.xy[0]/121,y=b.xy[1]/97;
@@ -113,8 +114,8 @@
     }
     function place(a,mark){
       const {state:b,t,w}=a,d=t-b.start,hold=1-b.release;
-      const [x,y]=b.xy,tip=offset(hub,scale*x,scale*y,-5);
-      const f=win(d,.11,1.48,11.24,13.91)*smooth(0,.24,w);
+      const [x,y]=b.xy,tip=offset(hub,scale*x,scale*y,5);
+      const f=win(d,.63,2.24,11.24,13.91)*smooth(0,.71,w);
       group.visible=f>.001;ink.opacity=f;
       paint(b,d);
       const list=paths[b.n];
@@ -128,13 +129,27 @@
         light.material.opacity=.53+.44*q;
       }
       set(track,...offset(tip,0,0,11));track.material.opacity=f*hold;
-      const recoil=sin(PI*b.release);
-      const idle=[991+12*cos(t),786+19*sin(t*1.67),399];
-      const reach=mix3(tip,idle,b.release);reach[0]+=59*recoil;reach[2]-=47*recoil;
-      h.right.place({pose:'trace',to:'reach',at:lift(reach,w,1,1350),touch:true,
-        rot:[.08+.29*hold,-.41*hold-.32*b.release,-1.24-.00268*x*hold+.53*b.release],
-        scale:.936,curl:.26+.58*hold,bend:.025*sin(t*3.7)});
-      if(f>.2)mark('pane',table,...hub,186,171);
+      // Looking over her right shoulder, the anatomical right hand
+      // now appears on the right of the picture. Curl as the pad contacts
+      // the glass, release in depth, then let the whole arm drop.
+      const up=smooth(1.36,2.58,d)*hold*smooth(.68,.99,w);
+      const sweep=sin(PI*up);
+      const start=S.views.shoulder(-1);
+      const idle=offset(start,144,906,-326);
+      const reach=mix3(idle,tip,up);
+      reach[0]+=131*sweep;reach[2]+=18*sweep;
+      if(w>.12){
+        // The far arm turns with the ribcage and comes to rest below
+        // the sill. Both of her shoulders remain clothed in profile.
+        const chest=S.views.chest;
+        h.right.place({pose:'easeOut',at:local(chest,318,957,198),scale:1,
+          basis:chest,frame:[[.074,.945,.317],[.985,-.09,.164]],shoulderAt:S.views.shoulder(1),
+          pole:local(chest,393,533,-15),freedom:.88});
+        h.left.place({pose:'easeOut',to:'point',at:reach,scale:1,touch:true,shoulderAt:start,
+          pole:[start[0]+58+301*up,1268-162*up,start[2]+86-279*up],
+          twist:-.57*up-.22*(1-up)+.062*sin(d*1.32),curl:smooth(.24,.93,up)});
+      }else{h.left.hide();h.right.hide()}
+      if(f>.2)mark('pane',table,...hub,211,199);
       S.response.pane={p:position(S,tip),center:position(S,hub),f,progress:b.u,
         d,star,runoff:star?0:b.release,flash:t-b.spark};
     }
@@ -204,12 +219,15 @@
     }
     function place(a,mark){
       const {w,t,state:b}=a,d=t-b.start,q=t-b.last;
-      const to=offset([993,697,506],-215*b.bring,24*b.dip-72*b.bring+11*sin(t*1.24)+44*b.depart,-85*b.bring);
+      const to=offset([1031,773,638],-231*b.bring,24*b.dip-120*b.bring+11*sin(t*1.24)+38*b.depart,-121*b.bring);
       const pocket=b.keep*smooth(7.75,11.2,d);
       to[0]-=178*pocket;to[1]+=178*pocket+36*b.keep;to[2]+=35*pocket;
-      const k=h.right.place({pose:'bowl',at:lift(to,w,1),scale:.974,rot:[1.77-.11*b.bring+.08*pocket,-.32,-.57+.21*b.bring-.16*(1-w)+.15*b.keep]});
-      const touch=mix3(k[1],k[2],.47);
-      const landing=offset(touch,37,14,36);
+      // Carry the petal in the hollow of the palm. Open the fingers as
+      // it descends, drawing them in again when she keeps her bookmark.
+      h.right.place({pose:'easeOut',to:'support',curl:w*(1-.51*pocket),at:lift(to,w,1),scale:1,
+        frame:[[.64-.83*b.bring-.92*pocket,-.26-.29*b.bring-.18*pocket,.69+.08*b.bring],[.03+.11*b.bring,.93,-.26+.52*b.bring]],
+        pole:[837+77*b.bring+151*pocket,1288,208+57*b.bring],freedom:.9+.1*(1-w)});
+      const landing=h.right.pad(-8,3,-48);
       const arrived=smooth(.27,3.73,d),lifted=b.saved?0:smooth(7.02,10.87,d),awake=smooth(0,.3,w);
       if(lifted<=.001||!b.origin)b.origin=landing;
       for(const [i,part] of objects.entries()){
@@ -276,6 +294,6 @@
       a.state.run=run;run.enter(a);
       if((tag==='stars'||tag==='rain')&&a.index===1)a.state.n=1;
     }
-    return {enter,pose:a=>a.state.run.pose(a),place:(a,mark)=>a.state.run.place(a,mark),tap:(a,z)=>a.state.run.tap(a,z)};
+    return {get ready(){return S.views.ready},enter,pose:a=>a.state.run.pose(a),place:(a,mark)=>a.state.run.place(a,mark),tap:(a,z)=>a.state.run.tap(a,z)};
   });
 })();

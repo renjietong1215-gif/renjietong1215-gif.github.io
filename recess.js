@@ -235,8 +235,8 @@ window.gameScene=(S,parent,hands)=>{
     const blend=(a,b,v)=>a.map((p,i)=>mix(p,b[i],v));
     const pad=(i)=>{
       const s=i?1:-1,b=beat(i);
-      const grip=local(base,s*(173.4+1.1*b+(i?0:21*settle)),94.79+1.1*b,48.64+.36*b);
-      const gripAngle=new T.Quaternion().setFromEuler(new T.Euler(-0.3155-.12*settle,(.2843-.21*station)*s,-(.8668+.252*station)*s,'ZYX'));
+      const grip=local(base,s*((i?173.15:179.55)+.5*b+(i?0:18*settle)),94.79+1.1*b,54.8+.36*b);
+      const gripAngle=new T.Quaternion().setFromEuler(new T.Euler(-.346-.08*settle,(.154-.073*station)*s,-((i?.878:.985)+.105*station)*s,'ZYX'));
       const combined=new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,roll,'ZYX'))
         .multiply(base.quaternion).multiply(gripAngle);
       const rad=new T.Euler().setFromQuaternion(combined,'ZYX');
@@ -246,7 +246,9 @@ window.gameScene=(S,parent,hands)=>{
     for(let i=0;i<2;i++){
       const {grip,rot,b}=pad(i),hand=i?hands.right:hands.left;
       if(!i||!release){
-        hand.place({pose:'pad',to:'resting',at:grip,scale:.881,press:b,rot});
+        hand.place({pose:'pad',to:i?'resting':'edgeGrip',curl:i?0:smooth(.18,.69,e),
+          at:grip,scale:.948,press:b,rot,
+          pole:[i?1062:232,1286,i?228:205],freedom:1-a.w*(1-.54*station)});
         continue;
       }
       const reach=release;
@@ -268,7 +270,8 @@ window.gameScene=(S,parent,hands)=>{
       const surfaceRoll=new T.Euler().setFromQuaternion(surfaceFrame,'ZYX');
       const rest=blend(press,[surfaceRoll.x,surfaceRoll.y,surfaceRoll.z],lay);
       const wrist=blend(rot,rest,reach);
-      hand.place({pose:'pad',to:'resting',curl:reach,at:grip,scale:.881,press:b,rot:wrist,
+      hand.place({pose:'pad',to:'resting',curl:reach,at:grip,scale:.948,press:b,rot:wrist,
+        pole:[1062+74*arc-86*lay,1286-38*fold,228+44*fold],freedom:1-a.w*((1-reach)*(1-.54*station)+.475*reach),
         pinch:{at:point,weight:reach,offset:[61*arc,-9*arc,63*arc]},
         plane:{obj:lay<.5?lid:cover,dir:lay<.5?1:-1,z:lay<.5?30.5:17.5,
           weight:reach*(1-windowed(lay,.013,.411,.67,.98))}});

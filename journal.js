@@ -395,11 +395,12 @@
       if(m.flipping)bend(m.back?1-m.flip:m.flip);
       // Left palm supports the lower board close to the binding. The other
       // hand holds the fore edge lightly and reaches around it for a page.
-      const sit=[-226.61,116.15,-41.03],support=[141.22,171.12,-6.24];
+      const sit=[-231.53,115.74,-45.21],support=[141.22,179.47,-5.52];
       // The index slips behind the lower fore-edge. It follows a point
       // on the leaf until it passes the gutter, then releases the paper.
       const hand=(side,home)=>{
-        const k=side===-dir?reach:0;
+        const leave=side===-dir?reach:0;
+        const k=side>0?smooth(.115,1,leave):leave;
         const rest=side<0?[-.3462,-.4513,.7527]:[-.2745,.4662,-.657];
         const guide=side<0?hands.left:hands.right;
         const grip=side===-1?'margin':'binding';
@@ -412,12 +413,19 @@
         const edge=side*207;
         const x=mix(edge,-220*u*cos(PI*phase)-19*b*sin(PI*u),follow);
         const y=113-9*b*follow+18*(1-follow);
-        const z=-106-(170*b-8)*follow;
+        const z=-125-(135*b-5)*follow;
         const contact=local(volume,x,y,z);
         const rot=rest.map((r,j)=>mix(r,[-.195,side*(.079+.25*b),-side*(1.02-.33*b)][j],k));
         const out=sin(k*PI);
-        guide.place({at:anchor,basis:volume,rot,scale:.895,pose:grip,to:'turn',curl:k,
-          pinch:k?{at:contact,weight:k,offset:[side*(side<0?36:45)*out,(side<0?51:64)*out,13*out]}:null});
+        // Release around the cut edge in the book's own coordinates.
+        // The supporting thumb slides out from behind the boards first.
+        const raised=local(volume,side*(side<0?74:94)*out,
+          side<0?72*out:95*out+71*windowed(leave,0,.235,.266,.69),
+          (side<0?39*(1-k):-24+32*smooth(.23,.59,k))*out);
+        const origin=local(volume);
+        guide.place({at:anchor,basis:volume,rot,scale:.957,pose:grip,to:'turn',curl:k,
+          pole:[side<0?243+77*k:1033-87*k,1262,162+142*k],freedom:1-.45*a.w,
+          pinch:leave?{at:contact,weight:k,offset:raised.map((x,j)=>x-origin[j])}:null});
       };
       hand(-1,sit);hand(1,support);
 
@@ -483,11 +491,13 @@
     }
     function place(a,mark){
       const {t,state:{give:g,adjust}}=a;
-      const rx=-.39*(1-g)-.105*g,ry=.19-.074*g,rz=-.14+.29*g+.009*sin(t*1.05)-.052*adjust;
+      const rx=.066*(1-g)-.105*g,ry=.19-.074*g,rz=-.14+.29*g+.009*sin(t*1.05)-.052*adjust;
       set(folio,542+90*g+13*adjust,1041-188*g+2.5*cos(t*1.43)-11*adjust,565+248*g+12*adjust);
       rotate(folio,rx,ry,rz);
-      hands.left.place({at:local(folio,-176.03,153.4,23.74),scale:.885,pose:'page',basis:folio,rot:[-0.0235,-0.7589,0.365]});
-      hands.right.place({at:local(folio,149.69,239.94,26.61),scale:.89,pose:'ledge',basis:folio,rot:[0.1804,0.5639,-0.2432]});
+      hands.left.place({at:local(folio,-172.71,155,11.96),scale:.962,pose:'page',basis:folio,frame:[[.61585,-.10762,.78048],[-.74441,.24497,.62116]],
+        pole:[217+43*g,1250,218],freedom:1-smooth(.68,1,a.w)});
+      hands.right.place({at:local(folio,151,229.84,16.17),scale:.962,pose:'ledge',basis:folio,frame:[[-.7257,-.17297,.66591],[.56253,.4081,.71904]],
+        pole:[973+85*g,1249,187],freedom:1-smooth(.68,1,a.w)});
       mark('take',folio,0,0,12,214,262);
     }
     function tap(a,z){

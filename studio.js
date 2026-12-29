@@ -96,8 +96,10 @@ window.makeStudio=({T,scene,group,root,head,frame,canvas,camera,skull,coatZ,dres
     joints.value[i].set(...palm);
     for(let j=0;j<4;j++)joints.value[i+1+j].set(...tips[j]);
   }
-  function receiver(material){
+  function receiver(material,horizontal=false){
     const prev=material.onBeforeCompile.bind(material);
+    const shaderName=material.customProgramCacheKey();
+    material.customProgramCacheKey=()=>shaderName+(horizontal?'paper receiver':'upright receiver');
     material.onBeforeCompile=s=>{
       prev(s);
       s.uniforms.pressure=joints;
@@ -109,6 +111,7 @@ window.makeStudio=({T,scene,group,root,head,frame,canvas,camera,skull,coatZ,dres
         float softShadow=0.;
         for(int j=0;j<10;j++){
           vec3 d=bench-pressure[j];
+          ${horizontal?'d=vec3(d.x,d.z,-d.y);':''}
           bool palm=(j==0||j==5);
           float w=palm?60.:14.;
           float spread=clamp(-d.z*.13,-2.,12.);

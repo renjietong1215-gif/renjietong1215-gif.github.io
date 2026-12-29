@@ -142,8 +142,12 @@
       set(cup,x,y,z);rotate(cup,theta,-.085*(1-lift),.025*cos(t*1.17)*(1-lift));
       liquid.rotation.x=-theta;liquid.position.y=-max(13+5*sip,93*abs(sin(theta))+2);
       set(vapour,x,y-2,z+22);aroma(t,.92-.83*lift);
-      hands.left.place({pose:'cradle',at:local(cup,-56.23,184.43,74.29),basis:cup,rot:[0.2769,-0.1786,0.4249],scale:.89});
-      hands.right.place({pose:'cup',at:local(cup,176.35,66.05,31.08),basis:cup,rot:[-0.2599,0.3431,-0.4864],scale:.877});
+      // The saucer hand follows the foot of the cup. The elbow on the
+      // handle side opens slightly first, before the first sip.
+      hands.left.place({pose:'cradle',at:local(cup,-52.08,179.92,90.43),basis:cup,frame:[[.80315,-.57561,.1537],[-.08646,.14264,.98599]],scale:.951,
+        pole:[332+35*lift,1260,216],freedom:1-smooth(.74,1,a.w)});
+      hands.right.place({pose:'cup',at:local(cup,191.25,46.81,42.31),basis:cup,frame:[[-.78709,-.16285,.59495],[.61187,-.08413,.78646]],scale:.951,
+        pole:[1080+177*lift,1243,230-45*lift+27*sip],freedom:1-smooth(.74,1,a.w)*(1-.41*lift)});
       mark('cup',cup,0,53,80,167,110);mark('steam',cup,0,-75,0,94,83);
     }
     function tap(a,z){
@@ -301,8 +305,12 @@
       drink.scale.x=drink.scale.z=1.018-.038*drink.scale.y;
       ripple.position.x=from[0]-685;ripple.scale.setScalar(.01+strength*(.41+1.23*((t*2.81)%1)));
       vapour(t,wet*(.78+.19*q)*smooth(.92,1,w));
-      hands.left.place({at:local(kettle,-175.08,10.68,36.98),basis:kettle,rot:[-0.2876,-0.564,0.7503],scale:.92,pose:'kettle'});
-      hands.right.place({at:local(setDown,199.51,222.83,17.13),rot:[0.2275,0.7581,0.0734],scale:.89,pose:'carafe'});
+      // With weight on the handle, pouring comes from the forearm. The
+      // free elbow follows the lightly supported glass, close to her side.
+      hands.left.place({at:local(kettle,-194.18,18.68,54.53),basis:kettle,frame:[[.68383,-.47312,.55546],[-.51302,.22956,.8271]],scale:.955,pose:'kettle',
+        pole:[181-29*q,1246,238-49*q],freedom:1-smooth(.41,1,w)});
+      hands.right.place({at:local(setDown,211.67,219.58,26.74),basis:setDown,frame:[[-.56047,-.13473,.81714],[.82774,-.12315,.54744]],scale:.955,pose:'carafe',
+        pole:[1057,1291,194],freedom:1-w});
       mark('pot',kettle,0,0,30,166,127);
       mark('filter',pour,0,32,0,156,101);
       mark('server',setDown,0,226,0,147,97);

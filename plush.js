@@ -278,9 +278,8 @@ window.plushScene=(S,parent,hands)=>{
       k[2]+=4.85-3.9*off*pet+32*sin(PI*pet)+14*m.clearance*(1-pet);
       const h=i?hands.right:hands.left;
       const tips=h.place({pose:'hold',to:'scratch',curl:pet,at:k,touch:true,
-        scale:.907,
-        rot:[mix(-.163,-.226-.068*i*lift+.071*(1-lift),pet),
-          side*mix(.099,.227,pet),-side*mix(.208,.3+.145*lift+.022*off,pet)],
+        scale:.975,pole:[670+side*(444-67*pet),1297,212+68*lift],freedom:1-.26*a.w,
+        frame:[[-side*(.7-.09*lift),-.48-.17*lift+.059*off,.48-.15*pet],[side*(.52+.12*pet),.09*off,.84]],
         // The index finger leads. A softer curl travels from the middle
         // finger towards the relaxed ulnar pair a fraction of a beat later.
         bend:-.072*off*pet+.014,stroke:[.301*off*pet,.222*trail,.069*trail,.035*trail]});

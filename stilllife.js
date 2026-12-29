@@ -107,8 +107,11 @@
         }
       }
       pos.needsUpdate=true;ink.needsUpdate=true;
-      const p=local(pivot,2,4,62);
-      h.left.place({pose:'stem',at:p,scale:.95,rot:[.13-.11*b.swing,.16+.19*b.swing,.236+.12*b.lift]});
+      // Rotate around the pivot between the thumb and the curled fingers.
+      const p=local(pivot,0,-14,4);
+      h.left.place({pose:'fanHold',at:p,anchor:[1,-24,-46],scale:1,
+        frame:[[.66-.06*b.swing,-.64-.11*b.swing,.49+.19*b.swing],[-.43,.08+.27*b.swing,.87]],
+        pole:[154-25*b.swing,1285,168+41*b.swing],freedom:.84+.16*(1-w)});
       set(ornament,...local(pivot,38,1,12));ornament.rotation.z=.19+.17*b.swing+.09*sin(4.21*t);
       tag.rotation.z=.14*sin(t*4.2)+.18*b.swing;
       for(const side of [-1,0,1]){
@@ -218,14 +221,14 @@
     function place(a,mark){
       const {w,t,state:b}=a,q=elapsed(a,'touch');
       const off=677*(1-w);
-      set(vase,1138+off,992+345*(1-w),689);
+      set(vase,1138+off,992+345*(1-w),227);
       const root=local(vase,0,12,0),aim=face(S,701,438,148);
       const centre=mix3([945+off,509+295*(1-w),534],aim,b.pull);
       centre[0]+=31*b.wind+5*cos(1.74*t);centre[1]+=10*b.breath-9*b.wind+4*sin(1.43*t);
       set(tip,...centre);rotate(tip,.21+.17*b.pull,-.41-.18*b.pull,.09+.19*b.wind+.09*sin(2.43*t)-.53*b.pull);
       const pin=u=>{
         const bend=sin(PI*u);
-        return offset(mix3(root,centre,u),bend*(43+54*b.pull+6*b.wind),-36*bend,17*bend);
+        return offset(mix3(root,centre,u),bend*(43+54*b.pull+6*b.wind),-36*bend,-18*bend);
       };
       const pos=stem.geometry.attributes.position;
       for(let j=0,k=0;j<=36;j++){
@@ -233,11 +236,15 @@
         for(let i=0;i<=8;i++)pos.setXYZ(k++,x+cos(i*PI/4)*r,-y,z+sin(i*PI/4)*r);
       }
       pos.needsUpdate=true;stem.geometry.computeVertexNormals();
-      const grip=offset(pin(.765),-18,-12,38);
+      const grip=pin(.765);
       const away=smooth(10.39,12.38,t);
       const hand=mix3([948+21*sin(t),828+464*away,588],grip,b.hold);
-      if(away<.991)h.right.place({at:lift(hand,w,1,1408),pose:'ease',to:'bowl',touch:true,curl:.67+.25*b.pull,
-        scale:.92,rot:[.24,-.56+.16*b.pull,-1.1+.36*b.pull],bend:.068*b.hold});
+      // As the stem inclines she rolls it from the inside of her index
+      // finger towards the pad of her thumb. The far end stays in the vase.
+      const pinch=[13.27+5.89*b.pull,-54.22,-43.78-12.25*b.pull];
+      if(away<.991)h.right.place({at:lift(hand,w,1,1408),pose:'float',to:'stem',curl:b.hold,anchor:pinch,
+        scale:1,frame:[[-.57-.11*b.pull,-.75+.1*b.pull,.18],[.62-.18*b.pull,.07,.92]],
+        pole:[1180,1296,265],freedom:1-.16*b.hold,bend:.037*b.hold});
       else h.right.hide();
       const fallen=t>9.85&&q>3.66?t-9.85:q;
       if(fallen<.18||!b.start)b.start=[...centre];

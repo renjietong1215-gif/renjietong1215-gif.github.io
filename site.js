@@ -12,7 +12,7 @@
   const stage=$('stage'),canvas=$('model'),touch=$('touch'),greeting=$('greeting'),suggest=$('suggest');
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   let paused=reduce.matches, inView=true, dirty=true, running=false, clock=0,last=0;
-  let x=0,y=0,turn=0,press=null,prev,quietAt=0,releaseAt=0;
+  let x=0,y=0,turn=0,elevation=0,press=null,prev,quietAt=0,releaseAt=0;
   let girl=null,weather=null,loaded=false,wardrobe=null,staticMode=false,daily=null,mostlyInView=true;
   const ids=['home','research','publications','about'];
   const names={ai:['FLARE','FLARE'],geometry:['非线性霍尔效应','nonlinear Hall effect'],transport:['线性磁阻','linear magnetoresistance']};
@@ -30,7 +30,32 @@
   $('nav').onclick=closeNav;
   document.addEventListener('click',e=>{if(!e.target.closest('header'))closeNav()});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeNav();greeting.hidden=true;suggest.hidden=true}});
+  const vantage=$('view-angle');
+  const views=[
+    [0,0,'随动作','Follow'],
+    [-.144,.008,'左侧','From the left'],
+    [.144,.008,'右侧','From the right'],
+    [.018,.128,'斜上方','From above']
+  ];
+  let angle=0,fadeName;
+  function viewName(){
+    const [, ,zh,en]=views[angle],next=views[(angle+1)%views.length],label=t(zh,en);
+    $('view-name').textContent=label;
+    vantage.toggleAttribute('data-custom',!!angle);
+    vantage.title=t('切换视角 · '+label+' → '+next[2],'Change view · '+label+' → '+next[3]);
+    vantage.setAttribute('aria-label',vantage.title);
+    vantage.hidden=!look.motion||!girl||staticMode;
+  }
+  function cycleView(to){
+    angle=to;viewName();
+    clearTimeout(fadeName);vantage.setAttribute('data-label','');
+    fadeName=setTimeout(()=>vantage.removeAttribute('data-label'),1280);
+    dirty=true;start();
+  }
+  vantage.onclick=()=>cycleView((angle+1)%views.length);
+  vantage.onkeydown=e=>{if(e.key==='Home'||e.key==='Escape'){e.preventDefault();cycleView(0)}};
   function setPaused(){
+    viewName();
     $('animation').setAttribute('aria-label',paused?t('播放动画','Play animation'):t('暂停动画','Pause animation'));
     $('animation').title=$('animation').getAttribute('aria-label');
     $('animation').querySelector('use').setAttribute('href',paused?'#play':'#pause');
@@ -41,7 +66,7 @@
     list('[data-zh]').forEach(el=>el.textContent=el.dataset[lang]);
     $('language').setAttribute('aria-label',t('Switch to English','切换为中文'));
     $('menu').setAttribute('aria-label',t('导航','Menu'));
-    touch.title=t('点发夹看穿搭，点吊坠读论文，也可以左右拖动','Tap the hairpin for today’s look, the pendant for a paper, or drag to turn');
+    touch.title=t('点发夹看穿搭，点吊坠读论文。拖动画面或用方向键换视角','Tap the hairpin for today’s look or the pendant for a paper. Drag or use the arrow keys to change view.');
     touch.setAttribute('aria-label',touch.title);
     setPaused();greeting.hidden=true;suggest.hidden=true;hideLook();
     clearTimeout(promptTimer);tracked=-1;
@@ -122,7 +147,7 @@
   });
   translate();
   const drawFallback=()=>{
-    staticMode=true;daily?.update(false);
+    staticMode=true;viewName();daily?.update(false);
     if(wardrobe?.current)canvas.style.backgroundImage='url('+wardrobe.current.image.src+')';
   };
   const bg=$('scenery');
@@ -294,21 +319,26 @@
     if(last&&now-last<15){requestAnimationFrame(frame);return}
     const dt=last?Math.min(.12,(now-last)*.001):.016;last=now;
     if(!paused)clock+=dt;
-    if(!press&&now>releaseAt)turn*=Math.exp(-dt*5.4);
+    if(!press&&now>releaseAt){turn*=Math.exp(-dt*5.4);elevation*=Math.exp(-dt*5.4)}
     if(!press&&now>quietAt){x=0;y=0}
     if(girl){
       const st=girl.state;
+      st.still=paused;
       if(!paused&&look.motion){
         daily?.tick();
         notice(st,dt,!!press||now<quietAt);
       }
       if(!look.motion){
-        st.x=st.y=st.gazeX=st.gazeY=st.turn=st.trailing=st.ack=st.interest=0;
+        st.x=st.y=st.gazeX=st.gazeY=st.turn=st.trailing=st.ack=st.interest=st.elevation=st.orbit=st.vantage=0;
         st.age=st.arrival=10;st.responses=[];st.react='';
         watching=false;markX=markY=0;arrived=-20;
       }
       const follow=1-Math.exp(-dt*(press?12:7.5));
       st.turn+=((look.motion?turn:0)-st.turn)*(paused?1:follow);
+      const pan=paused?1:1-Math.exp(-dt*6.9);
+      st.elevation+=((look.motion?elevation:0)-st.elevation)*(paused?1:follow);
+      st.orbit+=((look.motion?views[angle][0]:0)-st.orbit)*pan;
+      st.vantage+=((look.motion?views[angle][1]:0)-st.vantage)*pan;
       st.trailing+=(st.turn-st.trailing)*(paused?1:1-Math.exp(-dt*5.7));
       if(dirty||(!paused&&look.motion)){
         girl.pose(look.motion?clock:0);girl.render();
@@ -389,6 +419,8 @@
       // Resist at the edges. Reversing a long drag immediately moves the pose back.
       press.travel=clamp(press.travel+(e.clientX-press.last)/stage.clientHeight*1.42,-1.01,1.01);
       press.last=e.clientX;
+      press.climb=clamp(press.climb+(press.lastY-e.clientY)/stage.clientHeight*2.84,-1.72,1.72);
+      press.lastY=e.clientY;elevation=Math.tanh(press.climb);
       turn=.56*Math.tanh(press.travel/.56);
       x*=.58;y*=.55;dirty=true;start();
     }
@@ -402,13 +434,13 @@
     const [u,v]=where(e);
     const tracing=!paused&&weather?.tracing(clock)&&(u<.33||u>.75||v<.14);
     const grip=!paused&&look.motion&&!staticMode?daily?.grab(u,v):null;
-    press={grip,tracing,id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,travel:.56*Math.atanh(clamp(held/.56,-.944,.944))};
-    turn=held;daily?.move(-1,-1);touch.setPointerCapture(e.pointerId);
+    press={grip,tracing,id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,lastY:e.clientY,climb:Math.atanh(clamp(girl?.state.elevation||0,-.95,.95)),travel:.56*Math.atanh(clamp(held/.56,-.944,.944))};
+    turn=held;elevation=girl?.state.elevation||0;daily?.move(-1,-1);touch.setPointerCapture(e.pointerId);
   };
   function relax(){
     if(press?.dragged&&press.grip)press.grip(0,0,true);
     press=null;releaseAt=0;quietAt=0;x=0;y=0;
-    if(paused||!look.motion)turn=0;
+    if(paused||!look.motion)turn=elevation=0;
     dirty=true;start();
   }
   touch.onpointerup=e=>{
@@ -432,8 +464,11 @@
     }else tap();
   }};
   touch.onkeydown=e=>{
-    if(look.motion&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
-      e.preventDefault();turn=e.key==='ArrowLeft'?-.47:.47;releaseAt=performance.now()+720;dirty=true;start();
+    if(look.motion&&['ArrowLeft','ArrowRight','ArrowDown','ArrowUp'].includes(e.key)){
+      e.preventDefault();
+      if(e.key==='ArrowLeft'||e.key==='ArrowRight')turn=e.key==='ArrowLeft'?-.49:.49;
+      else elevation=e.key==='ArrowDown'?-.85:.85;
+      releaseAt=performance.now()+720;dirty=true;start();
       if(paused)setTimeout(()=>{if(!press&&performance.now()>=releaseAt)relax()},750);
     }
   };
@@ -458,7 +493,7 @@
     });
   }
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();drawFallback()});
-  canvas.addEventListener('webglcontextrestored',()=>{staticMode=false;canvas.style.backgroundImage='';daily?.update(look.motion);dirty=true;start()});
+  canvas.addEventListener('webglcontextrestored',()=>{staticMode=false;viewName();canvas.style.backgroundImage='';daily?.update(look.motion);dirty=true;start()});
   loaded=true;apply(look);
   if(ids.includes(location.hash.slice(1)))requestAnimationFrame(()=>$(location.hash.slice(1)).scrollIntoView({behavior:'instant'}));
 })();

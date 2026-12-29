@@ -3,6 +3,7 @@
 window.makeMoments=options=>{
   'use strict';
   const S=makeStudio(options);
+  const views=S.views=window.makeRoomViews(S,options.dye);
   const {T,table,joint,clamp,smooth,windowed,mix,point,head,frame,skull,coatZ,canvas,readOutfit}=S;
   const lengths={cat:15.4,brew:16.7,sip:10.9,read:20.5,offer:12.4,game:13.6,butterfly:16.32};
   const builders={cat:window.plushScene,brew:window.brewScene,sip:window.sipScene,read:window.paperScene,offer:window.paperScene,game:window.gameScene,butterfly:window.butterflyScene};
@@ -71,13 +72,17 @@ window.makeMoments=options=>{
     cur={id,index,user,parent,view,t:0,dt:0,w:0,start:now,length:lengths[id],end:null,
       active:'',over:0,state:{},emit:(type,extra)=>listener(type,{id,...extra})};
     cur.inflection=Math.sin(now*1.927);
-    cur.view.enter?.(cur);listener('start',{id,index,user});
+    cur.view.enter?.(cur);
+    // Keep a pending desk or window out of the frontal scene until
+    // its alternate shoulder rig can place both hands and props.
+    if(cur.state.facing)parent.visible=false;
+    listener('start',{id,index,user});
   }
   function finish(){
     if(!cur)return;
     const {id,index}=cur;
     cur.view.leave?.(cur);
-    cur.parent.visible=false;hands.hide();cur=null;shade.visible=false;
+    cur.parent.visible=false;hands.hide();views.reset();cur=null;shade.visible=false;
     listener('end',{id,index});
     if(follow){const q=follow;follow=null;open(...q)}
   }
@@ -96,15 +101,19 @@ window.makeMoments=options=>{
   function plan(t,s){
     previous=now;now=t;
     S.response={};
-    if(!cur)return {};
+    if(!cur)return views.plan(null,s,{});
+    if(cur.state.facing&&cur.end===null){
+      if(views.failed){finish();return views.plan(null,s,{})}
+      if(views.pending){cur.start=now;cur.t=0;return views.plan(null,s,{})}
+    }
     if(now<previous)cur.start+=now-previous;
     cur.t=now-cur.start;
     if(cur.t>=cur.length||(cur.end!==null&&now-cur.end>=.46)){
-      finish();if(!cur)return {};
+      finish();if(!cur)return views.plan(null,s,{});
     }
     const a=cur;
     a.dt=clamp(now-previous,0,.075);
-    // The eyes find the object before it comes up. Keep the camera locked,
+    // The eyes find the object before it comes up. Ease into the pose,
     // and let the gaze linger until after the wrists have lowered.
     const release=a.end===null?1:1-smooth(a.end,a.end+.46,now);
     const [start,settle,fix,tilt,lower]=timing[a.id];
@@ -126,24 +135,26 @@ window.makeMoments=options=>{
     for(const p in act)act[p]*=/^(look|down|gazeX|gazeY|focus|narrow)$/.test(p)?gaze:body;
     act.weight=gaze;
     act.observing=additions[a.id]?gaze:0;
-    return act;
+    return views.plan(a,s,act);
   }
   // Reproject the actual contacts in the current pose. The same list handles hover,
   // mouse, tablet and touch. Tiny details get a little additional hit area.
   function mark(name,obj,x,y,z,rx,ry=rx){
     const [u,v]=point(obj,x,y,z);
-    targets.push({name,u,v,rx:rx*.002/(S.camera.right-S.camera.left),ry:ry*.002/(S.camera.top-S.camera.bottom)});
+    targets.push({name,u,v,rx:rx*.002*S.camera.zoom/(S.camera.right-S.camera.left),ry:ry*.002*S.camera.zoom/(S.camera.top-S.camera.bottom)});
   }
   function place(t,act){
-    targets.length=0;reproject();
-    if(cur){
+    targets.length=0;reproject();views.pose();
+    if(cur&&(!cur.state.facing||(!views.pending&&!views.failed))){
       cur.view.place(cur,mark);
+      if(views.alt)views.alt.hands=[hands.left.mount,hands.right.mount].filter(o=>o.visible);
       const [sx,sy,sw,sh]=shadows[cur.id];
       shade.scale.set(sw,sh,1);shade.visible=sw>0&&cur.w>.02;
       shade.material.opacity=cur.w*(cur.id==='sip'?.76:.87);
       S.set(shade,sx+cur.parent.position.x,sy-cur.parent.position.y,342);
-      if(cur.w<.43)targets.length=0;
+      if(cur.w<.43||cur.state.facing&&views.chosen<0)targets.length=0;
     }
+    if(views.mark(mark)){lastTick=t;return}
     const look=window.SakuraWardrobe?.library?.[readOutfit()];
     const pin=look?.pin||[810,207],gem=look?.gem||[742,754];
     mark('pin',head,...pin,skull(...pin),89,74);
@@ -182,7 +193,7 @@ window.makeMoments=options=>{
     if(!cur||cur.end!==null)return false;
     return !!cur.view.tap?.(cur,zone);
   }
-  return {play,stop,plan,place,reproject,pick,hover,tap,grab,configure,list,targets,surroundings,
+  return {views,play,stop,plan,place,reproject,pick,hover,tap,grab,configure,list,targets,surroundings,
     get response(){return S.response},get keepsake(){return S.keepsake},
     get current(){return cur?.id||''},get paper(){return cur?.id==='offer'?cur.index:-1},
     get spread(){return cur?.id==='read'?cur.index:-1},

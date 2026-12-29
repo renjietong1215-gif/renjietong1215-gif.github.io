@@ -141,7 +141,7 @@ window.wireDaily=api=>{
     const activePaper=['read','game','cat','brew'].includes(mode);
     pick.querySelector('use').setAttribute('href',take>=0?'#m-letter':activePaper?'#m-pick':'#spark');
     pick.title=take<0?t('推荐一篇论文','Pick a paper'):t('接过论文','Take paper');
-    touch.setAttribute('aria-label',t('与她互动。左右键转动，回车打招呼。可在她的日常中选择动作。','Use the left and right arrows to turn, Enter to greet, or Moments to choose an activity.'));
+    touch.setAttribute('aria-label',t('用方向键左右转动或上下调整视角，按回车与她互动。在“她的日常”里选择动作。','Use the arrow keys to look around, Enter to interact, or Moments to choose an activity.'));
     touch.removeAttribute('title');
     clear();
   }
