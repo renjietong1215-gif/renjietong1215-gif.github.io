@@ -574,7 +574,7 @@ window.makeHands=S=>{
       penGrip:[[-94,0,-36],[-76.82,-21.034,-57.528],[-53.777,-39.112,-71.616],[-20.675,-49.45,-79.243],[7.081,-50.129,-78.643],[23.222,-53.028,-76.301]],
       blotter:[[-96,-4,-29],[-85,-25,-32],[-70,-47,-34],[-48,-65,-31],[-31,-78,-26],[-15,-81,-28]],
       margin:[[-91,-7,-46],[-80,-27,-73],[-61,-41,-83],[-31,-49,-86],[0,-47,-83],[17,-44,-77]],
-      binding:[[-98,-2,-51],[-89,-24,-69],[-77,-41,-76],[-46,-55,-76],[-16,-64,-68],[5,-65,-63]],
+      binding:[[-98,-2,-51],[-89,-24,-71],[-77,-41,-83],[-47,-55,-89],[-17,-64,-83],[4,-64,-78]],
       turn:[[-86,-5,-52],[-62,-29,-59],[-42,-42,-60],[-15,-51,-57],[10,-52,-51],[19,-51,-46]],
       page:[[-93,-5,-42],[-78,-27,-61],[-55,-39,-74],[-21,-46,-74],[12,-46,-69],[27,-44,-63]],
       ledge:[[-91,-7,-41],[-81,-30,-55],[-63,-44,-70],[-31,-54,-74],[3,-52,-68],[24,-47,-62]],
@@ -1265,7 +1265,7 @@ window.makeHands=S=>{
         base.specs[j].tip=p.start.map((v,k)=>mix(v,p.finish[k],f));
         const flex=stroke?.[j]||0;
         const pivot=base.specs[j].pivot,[start,end]=base.ranges[j];
-        if(!flex&&!pivot.rotation.y)continue;
+        if(!flex&&!pivot.rotation.x&&!pivot.rotation.y&&!pivot.rotation.z)continue;
         if(flex){
           p.pip.position(f,flex);
           p.dip.position(f,flex*.57);
@@ -1408,7 +1408,7 @@ window.makeHands=S=>{
       return E;
     }
     const pinWorld=P();
-    function place({pose='hold',at,rot=[0,0,0],scale=.94,bend=0,stroke=null,touch=false,to=null,curl=0,basis=null,press=0,pinch=null,plane=null,rest=null,frame=null,anchor=null,pole=null,shoulderAt=null,freedom=0,twist=null,gripArc=null,clavicle=0,onPaper=false}){
+    function place({pose='hold',at,rot=[0,0,0],scale=.94,bend=0,stroke=null,touch=false,to=null,curl=0,basis=null,press=0,pinch=null,plane=null,rest=null,frame=null,anchor=null,pole=null,shoulderAt=null,freedom=0,twist=null,gripArc=null,clavicle=0,onPaper=false,thumbRoll=null}){
       mount.visible=true;select(pose,to);
       const current=readOutfit()||'knit';
       const [base,accent,type]=(patterns[current]||patterns.knit).cuffs,long=type!=='lace';
@@ -1423,6 +1423,9 @@ window.makeHands=S=>{
       const {specs}=styles[which];
       for(const [j,entry] of specs.entries()){
         entry.pivot.rotation.set(j<2?bend*.14:0,j<2?bend*(j?.93:1.23):0,j<2?-(j===0?.41:.51)*bend:0,'ZYX');
+        // The thumb can clear a turning leaf while all four fingers
+        // remain on the binding. Its nail inherits the same rotation.
+        if(j===4&&thumbRoll)entry.pivot.rotation.set(...thumbRoll,'ZYX');
       }
       if(pose==='pad')specs[4].pivot.rotation.y=-press*.045;
       transition(pose,to,curl,stroke);

@@ -395,7 +395,7 @@
       if(m.flipping)bend(m.back?1-m.flip:m.flip);
       // Left palm supports the lower board close to the binding. The other
       // hand holds the fore edge lightly and reaches around it for a page.
-      const sit=[-231.53,115.74,-45.21],support=[141.22,179.47,-5.52];
+      const sit=[-231.53,115.74,-45.21],support=[141.22,179.65,-4.05];
       // The index slips behind the lower fore-edge. It follows a point
       // on the leaf until it passes the gutter, then releases the paper.
       const hand=(side,home)=>{
@@ -413,7 +413,8 @@
         const edge=side*207;
         const x=mix(edge,-220*u*cos(PI*phase)-19*b*sin(PI*u),follow);
         const y=113-9*b*follow+18*(1-follow);
-        const z=-125-(135*b-5)*follow;
+        // Clear the curved part of the leaf by the width of the nail.
+        const z=-133-(142*b-5)*follow;
         const contact=local(volume,x,y,z);
         const rot=rest.map((r,j)=>mix(r,[-.195,side*(.079+.25*b),-side*(1.02-.33*b)][j],k));
         const out=sin(k*PI);
@@ -423,8 +424,13 @@
           side<0?72*out:95*out+71*windowed(leave,0,.235,.266,.69),
           (side<0?39*(1-k):-24+32*smooth(.23,.59,k))*out);
         const origin=local(volume);
+        // Lift the receiving thumb clear before the sheet arrives. Its
+        // pad settles only after both corners have passed the gutter.
+        const since=m.at==null?-1:t-m.at;
+        const space=side===dir?windowed(since,.37,.94,1.45,1.98):0;
+        const thumbRoll=space?(side<0?[0,.04*space,.422*space]:[-.18*space,.57*space,-.38*space]):null;
         guide.place({at:anchor,basis:volume,rot,scale:.957,pose:grip,to:'turn',curl:k,
-          pole:[side<0?243+77*k:1033-87*k,1262,162+142*k],freedom:1-.45*a.w,
+          pole:[side<0?243+77*k:1033-87*k,1262,162+142*k],freedom:.55*held,thumbRoll,
           pinch:leave?{at:contact,weight:k,offset:raised.map((x,j)=>x-origin[j])}:null});
       };
       hand(-1,sit);hand(1,support);
