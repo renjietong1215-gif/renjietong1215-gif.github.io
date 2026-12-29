@@ -952,6 +952,13 @@ window.makeHands=S=>{
         curve.v2.copy(curve.v3).addScaledVector(dir,-.36*(len-entry));
       }
       const flexion=smooth(.515,2.42,angle);
+      // The elbow crease and bony tip cannot share one fillet. A fixed
+      // centre line cuts the pivot out of the skin at deep flexion.
+      // Use a tighter, tangent outer curve and a larger inner fold. Their
+      // radii vary across the cross-section, without moving the bones.
+      const rise=sqrt(1+tangentHalf*tangentHalf)-1;
+      const offset=long?0:fillet-14*fillet/sqrt(196+(fillet*rise)**2);
+      const slide=P();
       for(let j=0;j<=limbRows;j++){
         const f=min(1,j/rim),t=pow(f,1.34),cap=long?max(0,(j-rim)/(limbRows-rim+.65))*PI/2:0;
         const upper=long?0:max(0,(j-fold)/(limbRows-fold))*stop;
@@ -992,6 +999,12 @@ window.makeHands=S=>{
         const align=long?0:smooth(.16,.86,u);
         const localHinge=hingeLine.copy(normalAxis).projectOnPlane(direction).normalize();
         insideDir.copy(localHinge).cross(direction);
+        if(offset>0){
+          if(j<=rim)slide.copy(dir).multiplyScalar(tangentHalf*smooth(.42,1,t));
+          else if(j<fold)slide.copy(dir).multiplyScalar(tangentHalf).sub(inPlane).add(insideDir);
+          else slide.copy(high).multiplyScalar(-tangentHalf*(1-smooth(fold,limbRows-2,j)));
+          slide.multiplyScalar(offset);
+        }
         const styloid=1.08*expF(u,.052,.038)*smooth(0,.028,u);
         const joint=long?0:expF(turn,.51,.229);
         const fore=long?0:expF(u,.664,.205)*(1-smooth(.75,1,u));
@@ -1012,11 +1025,11 @@ window.makeHands=S=>{
           // Slim inner crease and a low, rounded point on the outside.
           vec.addScaledVector(insideDir,-joint*(3.34*max(0,-inner)**4+2.19*max(0,inner)**3));
           if(!long&&fillet<52&&j>rim-4&&j<fold+5){
-            insideDir.copy(normalAxis).cross(direction);
             const depth=vec.sub(basePoint).dot(insideDir);
             const foldIn=smooth(rim-4,rim,j)*(1-smooth(fold,fold+5,j));
             vec.add(basePoint).addScaledVector(insideDir,-max(0,depth-.88*fillet)*foldIn);
           }
+          if(offset>0)vec.addScaledVector(slide,1-smooth(-.36,.91,inner));
           if(!j)vec.fromBufferAttribute(position,side<0?(96-i)%64:i%64).applyMatrix4(cross);
           if(j&&pageContact)pressPage(vec);
           const at=j*(span+1)+i;
