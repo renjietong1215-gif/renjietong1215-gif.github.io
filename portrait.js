@@ -857,6 +857,42 @@ window.makePortrait=function(canvas,initialHair){
     nocturne:[[408,89,998,.58,527,691],[963,81,1011,.552,888,736]],
     solstice:[[415,94,1083,.686,527,624],[966,87,1084,.694,891,663]]
   };
+  // The resting illustration includes a second, lower cuff below
+  // each loose sleeve. As the separate bell rises, unfold the satin
+  // above it over the side panel. Keep embroidery and the lapel pinned.
+  const panelFit={
+    pearl:[[245,305,500,563,864,1127],[890,961,1038,1085,849,1122]],
+    moon:[[300,353,480,540,1024,1195],[923,976,1023,1074,978,1206]],
+    celeste:[[282,350,481,544,931,1137],[896,943,1026,1088,995,1211]]
+  };
+  const panels=[[],[]],unfurl=[0,0];
+  function foldPanel(side,amount){
+    if(unfurl[side]===amount)return;
+    for(const [uv,parts]of panels[side]){
+      for(const [i,v,dv]of parts)uv.setY(i,v+dv*amount);
+      uv.needsUpdate=true;
+    }
+    unfurl[side]=amount;
+  }
+  function fitPanels(){
+    for(const side of [0,1]){
+      panels[side].length=0;
+      const cut=panelFit[outfit]?.[side];
+      if(!cut)continue;
+      const [a,b,c,d,y0,hem]=cut;
+      for(const mesh of [...clothes.children,...anchors.map(v=>v.mesh)]){
+        const uv=mesh.geometry.attributes.uv,parts=[];
+        for(let i=0;i<uv.count;i++){
+          const x=uv.getX(i)*1254,v=uv.getY(i),y=(1-v)*1254;
+          if(x<=a||x>=d||y<=y0)continue;
+          const w=ease((x-a)/(b-a))*ease((d-x)/(d-c));
+          const t=(y-y0)/(1254-y0);
+          parts.push([i,v,w*t*t*(1.5-.5*t)*(1254-hem)/1254]);
+        }
+        if(parts.length)panels[side].push([uv,parts]);
+      }
+    }
+  }
   const armLinks=[[],[]];
   function fitUpperArms(){
     armLinks[0].length=armLinks[1].length=0;
@@ -896,6 +932,7 @@ window.makePortrait=function(canvas,initialHair){
     if(!list.length)return;
     const [,,c,h]=patterns[outfit].sleeves[right];
     const loose=patterns[outfit].drape;
+    if(loose)foldPanel(right,ease((strength-.02)/.83));
     const cut=sleeveCuts[outfit]?.[right];
     const f=strength*.265;
     const dx=clamp(elbow.x-c,-156,156)*f;
@@ -973,6 +1010,7 @@ window.makePortrait=function(canvas,initialHair){
     paint.clearRect(0,0,1254,1254);paint.drawImage(image,0,0,1254,1254);texture.needsUpdate=true;
     // Upgrading the same look must not reset a blink, grip or costume.
     if(outfit===id)return;
+    foldPanel(0,0);foldPanel(1,0);
     outfit=id;gusset.value.set(0,0,0,0);
     lining.visible=!!patterns[id].skin;
     clearMeshes(clothes);clearMeshes(jewels);clearMeshes(pendantSolid);
@@ -986,7 +1024,7 @@ window.makePortrait=function(canvas,initialHair){
     fringe(clothes.children[0]);
     bindNeck();settleLocks();
     dressedZ=tailoring.fit({id,clothes,ornaments,sections,torso,surface,fabric:atelier?.fabric??hairMat,coatZ,paintMat,skull,details});
-    atelier?.tailor(id);fitUpperArms();
+    atelier?.tailor(id);fitUpperArms();fitPanels();
     const [px,py]=details.pin;
     jewel.position.set(px,-py,skull(px,py)+8);
     cabochon(pendantSolid,'Drop',details.gem,true);
