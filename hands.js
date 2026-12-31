@@ -143,7 +143,11 @@ window.makeHands=S=>{
         }
         shade=mix(shade,vec3(1.,.944,.745),.642*rim);
         vec3 lineColor=mix(vec3(.295,.064,.048),vec3(.763,.347,.239),rim);
-        shade=mix(shade,lineColor,contour*.67);
+        // Warm light bounces from the thenar pad into the first web.
+        // Keep a thin outline on the fingers and outer forearm.
+        float palmBase=(1.-smoothstep(.36,.58,abs(anatomy.z-1.)))*smoothstep(.03,.22,t);
+        shade+=palmBase*vec3(.115,.072,.058)*(1.-smoothstep(-.05,.43,light))*(1.-rim);
+        shade=mix(shade,lineColor,contour*mix(.67,.27,palmBase));
         gl_FragColor=vec4(shade,1.);
         #include <colorspace_fragment>
       }`
@@ -652,6 +656,31 @@ window.makeHands=S=>{
     const cross=new T.Matrix4();
     const shoulder=joint(mount,'Shoulder'),hinge=joint(mount,'Elbow'),carpal=joint(mount,'Wrist');
     const limbRows=59,span=64;
+    const bendNormal=new Float32Array((span+1)*(limbRows+1)*3);
+    function softenBend(normal,flex){
+      if(flex<.001)return;
+      // A broad gradient across the inner bend keeps a tangent crease
+      // from reading as a second outline. Leave the skin positions,
+      // wrist seam and cuff contact unchanged.
+      const a=normal.array,stride=3*(span+1);
+      for(let pass=0;pass<2;pass++){
+        for(let j=21;j<=49;j++){
+          const w=.76*flex*smooth(20,26,j)*(1-smooth(42,50,j));
+          for(let i=0;i<span;i++){
+            const k=stride*j+3*i,prev=i<3?k+3*(span-3):k-9,next=i>=span-3?k-3*(span-3):k+9;
+            let x=0,y=0,z=0;
+            const u=k-2*stride,v=k+2*stride,s=w*.25;
+            x=(1-w)*a[k]+s*(a[u]+a[v]+a[prev]+a[next]);
+            y=(1-w)*a[k+1]+s*(a[u+1]+a[v+1]+a[prev+1]+a[next+1]);
+            z=(1-w)*a[k+2]+s*(a[u+2]+a[v+2]+a[prev+2]+a[next+2]);
+            const n=1/sqrt(x*x+y*y+z*z+1e-12);
+            bendNormal[k]=x*n;bendNormal[k+1]=y*n;bendNormal[k+2]=z*n;
+          }
+          bendNormal.copyWithin(stride*(j+1)-3,stride*j,stride*j+3);
+        }
+        a.set(bendNormal.subarray(stride*21,stride*50),stride*21);
+      }
+    }
     function sweep(parent,name,rows,material){
       const tube=surface(parent,name,span,rows,(u,v)=>[u,v,0,u,v,1,1,1],material);
       if(material===skin)region(tube.geometry,0);
@@ -706,7 +735,7 @@ window.makeHands=S=>{
         // Both the silk at the upper arm and the long knitted sleeve
         // can brush the ledge while she winds the planetarium.
         rest.ledge.updateWorldMatrix(true,false);S.frame.updateWorldMatrix(true,false);
-        ledge.normal.set(0,1,0);ledge.constant=pageContact?-9.21:0;
+        ledge.normal.set(0,1,0);ledge.constant=pageContact?-9.21:(rest.give||0);
         ledge.applyMatrix4(toFrame.copy(table.matrixWorld).invert().multiply(rest.ledge.matrixWorld));
         ledgeLocal.copy(ledge).applyMatrix4(toFrame.copy(S.frame.matrixWorld).invert().multiply(table.matrixWorld));
       }
@@ -782,7 +811,10 @@ window.makeHands=S=>{
       if(!show)return;
       const dir=E.clone().sub(B).normalize();
       const len=B.distanceTo(E);
-      const tangent=min(len*.213,97);
+      // The hand rotates over the carpus while the writing forearm
+      // remains supported. Limit wrist curvature to the distal end.
+      const writing=pageContact&&!long&&style==='penGrip';
+      const tangent=writing?min(len*.14,64):min(len*.213,97);
       curve.v0.copy(B);
       // Reconstruct the frame from the actual blended wrist ellipse.
       // Interpolating two tangents independently would shear the seam
@@ -815,7 +847,13 @@ window.makeHands=S=>{
       // Leave a full section under the casing, including the underside
       // of the flounce. The taper begins inside the sewn opening.
       const under=fitted?(fitted.bell?.693:1-(fitted.end-21)/502):.52;
-      const endArm=under+(fitted?.bell?.136:.18);
+      // At deep flexion the mouth of a puff can slide more than a
+      // hundred units up the arm. Keep the biceps full past the whole
+      // opening and round the hidden end towards the shoulder.
+      const puff=!!fitted?.join;
+      const clearance=side<0?1:max(smooth(143,351,elbowLocal.z-socket.z),1-smooth(29,88,socket.z));
+      const lengthen=.735+(.045+.119*clearance)*smooth(2.06,2.62,angle);
+      const endArm=puff?lengthen:under+(fitted?.bell?.136:fitted?.shoulder?.072:.18);
       const stop=(502*(endArm-.017)-entry)/(502-entry);
       if(!long){
         curve.v3.copy(E).addScaledVector(dir,-entry);
@@ -853,10 +891,10 @@ window.makeHands=S=>{
         const turn=long?0:clamp((j-rim)/(fold-rim));
         const u=long?t:distal*t+(1-distal)*min(1,turn*2);
         const intoUpper=long?0:(entry*max(0,2*turn-1)+(502-entry)*upper)/502;
-        const shape=mix(scale,.981,smooth(.033,.65,u))*(long?1-.17*smooth(36,72,t*len):1);
+        const shape=mix(scale,.981,smooth(.033,.65,u))*(long?1-.26*smooth(33,71,t*len):1);
         const radius=section(u,1)*shape,thickness=section(u,2)*shape;
         const mass=smooth(.02,.58,intoUpper);
-        const close=long?1:1-smooth(under-.016,endArm,intoUpper);
+        const close=long?1:puff?sqrt(1-clamp((intoUpper-endArm+.146)/.147)**2):1-smooth(under-.016,endArm,intoUpper);
         const r=close*mix(radius*cos(cap),54.4,mass);
         const h=close*mix(thickness*cos(cap),52.1,mass);
         const ulna=sin(PI*u)*(.42+u);
@@ -879,7 +917,9 @@ window.makeHands=S=>{
         const fore=long?0:expF(u,.664,.205)*(1-smooth(.75,1,u));
         // The underside of the arm lies in the shadow of the hem.
         // Fold occlusion follows flexion, not the viewing direction.
-        const shadeHem=long?smooth(21,63,t*len):smooth(under-.21,under+.045,intoUpper);
+        const shadeHem=long?smooth(21,63,t*len):puff?
+          .6*smooth(under-.15,under+.137,intoUpper)+.76*smooth(under+.072,.84,intoUpper):
+          smooth(under-.21,under+.045,intoUpper);
         const wrap=long?0:smooth(.012,.156,intoUpper);
         const bandShade=!long&&bracelet.visible?expF(j,5.34,.94):0;
         for(let i=0;i<=span;i++){
@@ -900,7 +940,10 @@ window.makeHands=S=>{
           }
           if(offset>0)vec.addScaledVector(slide,1-smooth(-.36,.91,inner));
           if(!j)vec.fromBufferAttribute(position,side<0?(96-i)%64:i%64).applyMatrix4(cross);
-          if(j&&pageContact)pressPage(vec);
+          if(j&&pageContact){
+            pressPage(vec);
+            if(long)vec.addScaledVector(paperNormal,3.36*smooth(32,47,j));
+          }
           const at=j*(span+1)+i;
           vertices.setXYZ(at,vec.x,vec.y,vec.z);
           const crease=joint*flexion*max(0,inner)**3;
@@ -910,6 +953,7 @@ window.makeHands=S=>{
       }
       light.needsUpdate=vertices.needsUpdate=true;g.computeVertexNormals();seam(g);
       const normal=g.attributes.normal;
+      if(!long)softenBend(normal,flexion);
       for(let i=0;i<=span;i++){
         vec.fromBufferAttribute(nearNormal,side<0?(96-i)%64:i%64).transformDirection(cross);
         normal.setXYZ(i,vec.x,vec.y,vec.z);
@@ -957,28 +1001,10 @@ window.makeHands=S=>{
     }
 
     const expF=(x,a,d)=>Math.exp(-((x-a)**2)/(d*d));
-    const cuffMat=mat(0xffebd5,.86);
-    cuffMat.onBeforeCompile=s=>{
-      s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
-        vec3 n=normalize(normal);
-        float fleece=fract(sin(dot(floor(gl_FragCoord.xy*1.22),vec2(12.9898,78.233)))*8798.151);
-        outgoingLight*=.936+.125*fleece;
-        outgoingLight+=vec3(.09,.07,.032)*pow(1.-abs(n.z),2.);
-        #include <opaque_fragment>
-      `);
-    };
     const cuff=joint(mount,'Cuff');
     const silk=joint(cuff,'Turned cuff');
-    surface(silk,'Ribbing',128,25,(s,t)=>{
-      const a=2*PI*s,r=50.3+3.9*sin(PI*t)+1.18*cos(37*a)+t*10.4;
-      return [r*sin(a),64*t-4,r*cos(a)*.91];
-    },cuffMat);
-    ring(silk,'Braid',0,-4,0,49.6,3.73,cuffMat).scale.y=.91;
-    ring(silk,'Braid',0,59.5,0,60.1,4.1,cuffMat).scale.y=.91;
-    ring(silk,'Inner fold',0,-3.3,0,43.2,7.13,cuffMat).scale.y=.91;
-    mesh(silk,'Lining',new T.CylinderGeometry(46,54,57,48),mat(0xbd7f6a,.97),0,24).scale.z=.89;
-    ring(silk,'Gilt welt',0,46.4,0,61.2,1.91,gold).scale.y=.91;
-    ring(silk,'Gilt welt fine',0,51,0,61.2,.89,gold).scale.y=.91;
+    const cuffMat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
+    const wristlet=new T.Mesh(new T.BufferGeometry(),cuffMat);wristlet.name='Ribbing';silk.add(wristlet);
     const bracelet=joint(cuff,'Pearls');
     // Follow one deformed skin ring just behind the wrist bones. Arc
     // length, not the angle around a circle, controls pearl spacing. The
@@ -1225,9 +1251,13 @@ window.makeHands=S=>{
       if(!to&&(stroke||thumbRoll))to=pose;
       mount.visible=true;select(pose,to);
       const current=readOutfit()||'knit';
-      const [,accent,type]=(patterns[current]||patterns.knit).cuffs,long=type!=='lace';
+      const [,,type]=(patterns[current]||patterns.knit).cuffs,long=type!=='lace';
       if(style!==current){
-        style=current;cuffMat.color.set(accent);
+        style=current;
+        if(long){
+          wristlet.geometry.dispose();
+          wristlet.geometry=window.SakuraSleeves.turnCuff(T,current,side);
+        }
         silk.scale.set(1,type==='velvet'?.60:type==='chiffon'?.72:1,1);
         silk.visible=long;bracelet.visible=!long&&side===1;
       }

@@ -154,11 +154,13 @@
       hands.left.place({pose:'cradle',to:'footLow',curl:smooth(.014,.259,1-a.w),basis:cup,at:local(cup,-46.539,177.37,80.894),scale:.951,
         frame:[[.89023,-.4328,.14202],[-.01574,.28237,.95918]],
         stroke:[-.02139,-.10799,.07437,-.05527],thumbRoll:[-.03438,.10809,.06333],
-        pole:[332+35*lift-51*fromTable,1260,216+29*fromTable],clavicle:-.165*fromTable});
+        pole:[222-24*lift-31*fromTable,1250,226+35*fromTable],clavicle:-.165*fromTable});
       hands.right.place({pose:'cup',to:'loopLow',curl:smooth(.027,.322,1-a.w),basis:cup,at:local(cup,185.021,44.551,46.575),scale:.951,
         frame:[[-.83922,-.25443,.48061],[.52862,-.17433,.83076]],
         stroke:[-.08722,-.01068,.1,-.06032],thumbRoll:[.01854,-.02018,.09967],
-        pole:[1080+177*lift-86*fromTable,1243,230-45*lift+27*sip-49*fromTable],clavicle:.18*fromTable});
+        // Let the near shoulder settle back as the cup reaches the lips.
+        pole:[1110+147*lift-51*fromTable,1243,230-45*lift+27*sip-49*fromTable],
+        clavicle:.18*fromTable+.229*lift*(1-fromTable)});
       mark('cup',cup,0,53,80,167,110);mark('steam',cup,0,-75,0,94,83);
     }
     function tap(a,z){

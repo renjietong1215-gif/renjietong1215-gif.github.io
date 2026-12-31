@@ -48,7 +48,7 @@ window.makePortrait=function(canvas,initialHair){
       // The gap behind a loose curl has a soft matte. Keep the actual
       // filament above the nape, not the stray coverage in that gap.
       bool temple=pt.y>442.&&pt.y<602.&&((pt.x>484.&&pt.x<613.)||(pt.x>754.&&pt.x<848.));
-      if(temple){
+      if(temple || (pt.y>=602. && pt.y<654. && pt.x>776. && pt.x<842.)){
         if(diffuseColor.a<.79)discard;
       }
       vec3 channels=texture2D(hairPaint,vMapUv).rgb;
@@ -205,6 +205,31 @@ window.makePortrait=function(canvas,initialHair){
       if(pattern.skin){
         mask.fillStyle='#0000ff';mask.fill(new Path2D(pattern.skin));
       }
+    }
+    // Except for the off-shoulder look, the studio swatches share this
+    // curl. Follow the two fine tips separately: their gaps reveal
+    // the collar, flowers or the edge of a pearl chain.
+    if(id!=='nocturne'){
+      mask.save();
+      mask.beginPath();
+      mask.rect(800,601,201,333);mask.clip();
+      mask.fillStyle='#000';
+      mask.fill(new Path2D('M834 635L894 662L941 662L1001 682V934H836Z'));
+      mask.fillStyle='#fff';
+      mask.fill(new Path2D('M829 598Q833 619 841 634C846 675 882 676 890 698C908 717 939 721 940 773C942 832 900 835 894 873Q900 863 916 849C977 814 977 732 913 695C890 664 874 623 889 599Z'));
+      mask.fill(new Path2D('M858 610C873 658 893 697 936 710L1006 725C943 702 910 699 897 622Z'));
+      for(const [w,curve] of [
+        [6.4,'M839 621C841 680 888 694 918 714M920 703Q931 710 946 718L966 728M895 638C901 667 908 676 931 684'],
+        [4.4,'M815 601C820 627 839 635 856 644M840 628C834 665 860 694 877 694M912 707Q932 718 949 751'],
+        [5.4,'M914 842C897 860 880 891 908 915M909 850C902 869 916 891 931 897'],
+        [2.7,'M895 891C896 914 925 933 940 919M909 873C913 891 934 906 948 898'],
+        [2.1,'M949 845C987 869 1088 777 926 710M905 646Q920 698 958 689M921 846C970 814 971 750 937 716M897 668C937 716 973 707 1003 719M949 702Q978 671 935 646M926 711Q978 761 957 809'],
+        [3.1,'M843 661Q856 699 877 694M976 718Q1001 733 1009 752']
+      ]){
+        mask.strokeStyle='#fff';mask.lineCap='round';mask.lineWidth=w;
+        mask.stroke(new Path2D(curve));
+      }
+      mask.restore();
     }
     paintMask.needsUpdate=true;
   }
@@ -595,7 +620,8 @@ window.makePortrait=function(canvas,initialHair){
       const free=sleeves.cuts[outfit]&&!front?ease((y-618)/133):0;
       const influence=ease((131-dist)/117)*ease(cap)*(1-.15*lower)*(1-free);
       if(influence<.0001)continue;
-      const placed=coatZ(x,y)+(front?19*lower-6.5:-9)
+      const combed=front&&sign>0&&outfit!=='nocturne'?ease((y-545)/91)*(1-ease((y-739)/110))*ease((x-803)/68):0;
+      const placed=coatZ(x,y)+(front?19*lower-6.5:-9)+combed*88
         +(front&&sleeves.cuts[outfit]?ease((y-580)/99)*(sign<0?36:55):0);
       bindings.push([i,influence,placed]);
     }
@@ -703,6 +729,50 @@ window.makePortrait=function(canvas,initialHair){
     lock.geometry.setAttribute('color',new T.Float32BufferAttribute(tones,3));
     lock.geometry.setAttribute('comb',new T.Float32BufferAttribute(thread,2));
   }
+  // A separate raised lock crosses this shoulder. Follow the central
+  // painted strand down the spiral instead of taking a rectangle of the
+  // shoulder with it when the elbow moves. Its two shells meet at each
+  // edge. UV limits lie inside the hair, independent of the neckline.
+  const curlEdge=[
+    [535,802,936],[558,817,934],[579,822,936],[599,825,929],[624,832,912],
+    [636,836,906],[650,840,901],[665,858,902],[672,868,902],[683,879,908],
+    [691,889,917],[700,896,929],[711,906,936],[722,917,939],[737,929,951],
+    [755,937,956],[767,939,958],[782,939,959],[795,938,957],[806,934,952],
+    [817,927,945],[828,917,936],[838,910,920],[845,905,913],[855,900,906],
+    [866,895,900],[877,893,896],[887,893,895],[896,895,896],[900,897,897.02]
+  ];
+  const silkCurl=hairMat.clone();
+  silkCurl.customProgramCacheKey=()=> 'bound-shoulder-curl';
+  silkCurl.onBeforeCompile=s=>{
+    hairMat.onBeforeCompile(s);
+    s.fragmentShader=s.fragmentShader.replace('diffuseColor.rgb=mix(rgb,pigment,maskVal*amount);',`
+       if(pt.y>588.)maskVal=1.;
+       diffuseColor.rgb=mix(rgb,pigment,maskVal*amount);
+    `);
+  };
+  function combRight(locks){
+    for(let object of locks.slice(0,2)){
+      const pos=object.geometry.attributes.position,uv=object.geometry.attributes.uv;
+      const bank=object.combBase??(object.combBase={position:pos.array.slice(),uv:uv.array.slice()});
+      const raw=object.sourcePositions??(object.sourcePositions=pos.array.slice());
+      pos.array.set(bank.position);uv.array.set(bank.uv);raw.set(bank.position);
+      object.material=outfit==='nocturne'?foregroundHair:silkCurl;
+      if(outfit!=='nocturne')for(let i=0;i<pos.count;i++){
+        const j=i*3,y=-raw[j+1];if(y<535)continue;
+        const [,l,r]=sections(cascades[1],y),k=clamp((raw[j]-l)/(r-l));
+        const at=535+(y-535)*365/402,st=ease((y-535)/64);
+        const [,from,to]=sections(curlEdge,at);
+        const u=from+(to-from)*k;
+        const x=.5*(from+to)+(k-.5)*(to-from)*(1+.18*ease((at-631)/109));
+        const flare=18*ease((at-570)/74)*(1-ease((at-736)/127));
+        raw[j]+=(x+flare-raw[j])*st;
+        raw[j+1]+=(y-at)*st;
+        raw[j+2]+=40*st;
+        uv.setXY(i,(bank.position[j]+(u-bank.position[j])*st)/1254,1-(y+(at-y)*st)/1254);
+      }
+      uv.needsUpdate=true;
+    }
+  }
   function fitHair(){
     anchors.length=0;
     for(const {groom,s,outline} of falls){
@@ -716,6 +786,7 @@ window.makePortrait=function(canvas,initialHair){
       pinLocks(groom.children[1],s);
       if(sleeves.cuts[outfit])returnLock(groom,s,contour);
       const locks=strands[s<0?0:1].children[0].children;
+      if(s>0)combRight(locks);
       pinLocks(locks[0],s,true);pinLocks(locks[1],s,true);
     }
   }
@@ -962,7 +1033,10 @@ window.makePortrait=function(canvas,initialHair){
   const sparkle=glint(pendant,'Pendant highlight',0xfff8ed);
   const claspLight=glint(frame,'Brooch highlight',0xffefd2);
   function clearMeshes(parent){
-    parent.traverse(o=>{if(o.isMesh)o.geometry.dispose()});
+    parent.traverse(o=>{
+      if(o.isMesh)o.geometry.dispose();
+      if(o.userData.ownFabric)o.material.dispose();
+    });
     parent.clear();
   }
   let dressedZ=coatZ;
@@ -1031,7 +1105,7 @@ window.makePortrait=function(canvas,initialHair){
     fringe();
     bindNeck();settleLocks();
     dressedZ=tailoring.fit({id,clothes,ornaments,sections,torso,surface,fabric:atelier?.fabric??hairMat,coatZ,paintMat,skull,details});
-    sleeves.waist({clothes,id,surface,coatZ,torso,fabric});
+    sleeves.waist({T,clothes,id,surface,coatZ,torso,fabric});
     for(const o of clothes.children){
       o.userData={...o.userData,look:id,attach:'Chest'};
       o.matrixAutoUpdate=false;

@@ -89,11 +89,12 @@ window.SakuraMoves=(()=>{
       const sway=b.beat+.029*sin(3*t);
       const tilt=-.078-.78*arc+.092*b.settle-.39*(1-ready);
       const at=lift(center,w,-1,1446),low=smooth(646,1225,at[1]);
-      at[0]-=128*low;at[2]-=134*low;
+      // Make room for the elbow beneath the falling hand on both sweeps.
+      at[0]-=70*low;at[2]+=38*low;
       const k=h.left.place({pose:'ease',to:'spread',at,scale:1,
         frame:[[tilt-.63*low,-.91*w+.077*(1-w),.253+.56*(1-w)-.24*low],
           [-.152-.33*b.beat+.08*b.settle-.24*(1-ready),.056,-1]],
-        freedom:.97,pole:[302+23*b.settle+54*low,1252,202+71*low],
+        freedom:.97,pole:[302+23*b.settle-44*low,1252,202+71*low],
         curl:ready*(.55+.364*b.wave-.47*b.settle+.033*sin(2.71*t)),
         stroke:[.022*sin(5*t),sway*.128,sway*.196,sway*.264]});
       mark('greet',table,...offset(k[1],0,88),119,145);
@@ -150,21 +151,30 @@ window.SakuraMoves=(()=>{
       const look=S.readOutfit();
       const long=SakuraSleeves.cuts[look].long;
       const seam=long?{knit:46,lilac:47,hydrangea:62,maple:40,iris:37,garnet:28,magnolia:14}[look]:0;
-      chair.position.y=-1098-(seam||0)-377*(1-smooth(.764,.986,w));
+      // Fit the bolster to the resting elbow. The exposed elbow sits
+      // higher than any of the coats. Leave some loft for the cushion
+      // to compress when her head slips farther onto her palm.
+      const loft=long?27:69;
+      chair.position.y=-1098+loft-seam-377*(1-smooth(.764,.986,w));
       chair.visible=w>.765;
-      return !long&&chair.visible?{free:true,ledge:chair}:null;
+      return !long&&chair.visible?{free:true,ledge:chair,give:SakuraSleeves.cuts[look].bell?27:0}:null;
     }
     function settle(){
       if(!chair.visible)return;
-      const obj=!SakuraSleeves.cuts[S.readOutfit()].long?fore:S.frame.getObjectByName('Set-in sleeve 1').children[0];
-      chair.updateWorldMatrix(true,false);obj.updateWorldMatrix(true,false);
-      matrix.copy(chair.matrixWorld).invert().multiply(obj.matrixWorld);
-      const p=obj.geometry.attributes.position;
+      const cut=SakuraSleeves.cuts[S.readOutfit()],sleeve=S.frame.getObjectByName('Set-in sleeve 1');
+      // A loose cuff can reach the cushion before the elbow does. Let
+      // both surfaces indent the padding, especially on the facing.
+      const loads=cut.long?[sleeve.children[0]]:cut.bell?
+        [fore,...sleeve.children.filter(o=>o.isMesh&&o.visible)]:[fore];
+      chair.updateWorldMatrix(true,false);
       let x0=cx,z0=cz,maxDepth=0;
       const load=(x,z)=>exp(-square((x-x0)/143)-square((z-z0)/175));
       // Find the contact patch first. The first displaced vertex may
       // instead be a pleat near the edge of the cushion.
-      for(let pass=0;pass<2;pass++){
+      for(let pass=0;pass<2;pass++)for(const obj of loads){
+        const p=obj.geometry.attributes.position;
+        obj.updateWorldMatrix(true,false);
+        matrix.copy(chair.matrixWorld).invert().multiply(obj.matrixWorld);
         for(let i=0;i<p.count;i++){
           v.fromBufferAttribute(p,i).applyMatrix4(matrix);
           if(v.y>2||v.z<cz-depth)continue;
@@ -224,8 +234,8 @@ window.SakuraMoves=(()=>{
       const along=[-.251,.38,.883].map((x,i)=>x*g**3+[-.54,-.29,.96][i]*3*g*g*f
         +[-.545,-1.03,.18][i]*3*g*f*f+[.11659,-.77126,-.62576][i]*f**3);
       const fingers=h.right.place({pose:'easeOut',to:'restCheek',curl:settle,scale:1,basis:S.head,rest:seat.prepare(w),
-        at:offset(lift(at,w,1,1542),0,0,144*sin(PI*w)),pole:[1070-140*w*w,1232-112*w,120+386*w*w],
-        frame:[along,mix3([.94,-.11,.14],[.95336,-.0897,.28819],f)],clavicle:.218*w,
+        at:offset(lift(at,w,1,1542),0,0,144*sin(PI*w)),pole:[1070-91*w*w+(SakuraSleeves.cuts[S.readOutfit()].long?0:111)*w*w,1232-112*w,120+386*w*w],
+        frame:[along,mix3([.94,-.11,.14],[.95336,-.0897,.28819],f)],clavicle:.08*w,
         freedom:(.21+.79*smooth(.135,.547,w))*(1-smooth(.8,1,w)*(1-.64*aside)),
         stroke:[-.04177,.06125,.04388,-.15274].map(x=>x*settle),
         thumbRoll:[.07602,-.06623,-.11266].map(x=>x*settle)});
@@ -313,12 +323,17 @@ window.SakuraMoves=(()=>{
       // Retract the clavicle as her left hand approaches the bow.
       // Keep the round trip on one elbow arc, including a second tug.
       const rise=right?w*(1-lift):0;
+      // Turn the elbow out a little as the double bell clears the
+      // embroidered neckline. Keep the pinch point on the ribbon.
+      const clearBell=right&&S.readOutfit()==='jade'?lift:0;
       const tips=g.place({pose:'float',to:'ribbonPin',curl:close,at:grip,
         // Shift from the pinch point to the heel of the hand as it
         // opens. This keeps the elbow forward, clear of the upper sleeve.
         anchor:[43-104*v,-46+25*v,-57+23*v],scale:1,
-        clavicle:.377*lift*w+.293*rise,thumbRoll:[0,-.029*rise*contact-.094*fold*w-.089*comb,0],
-        gripArc:[mix(.39,(right?.397:.52)+v*(right?-.071:-.06),w),
+        clavicle:(.377*lift-.032*clearBell)*w+.293*rise,thumbRoll:[0,-.029*rise*contact-.094*fold*w-.089*comb,0],
+        // Abduct at the shoulder while the grip is held. Let the elbow
+        // fall back in as the fingers leave the loop and follow the lock.
+        gripArc:[mix(.39,(right?.397:.52)+.146*clearBell+(1-lift)*(right?.35:S.readOutfit()==='hydrangea'?.172:.318)+v*(right?.307:-.06),w),
           mix(.46,right?.998:1.15,w)-(right?-.052:.468)*v*w-.04*rise-.173*fold*w+.217*comb,
           mix(-.13,right?.348:.173,w)-v*w*(right?.302:.127)-.121*rise+.037*fold*w,
           mix(.453,right?.274:.34,w)+v*w*(right?.27:.204)+.167*rise-.029*fold*w-.052*comb],

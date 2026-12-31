@@ -195,7 +195,7 @@
         frame:[[-.47-.16*lift+.41*drop,-.77+.39*drop,.553+.26*drop+.11*release],
           [.83-.14*lift,-.16,.67+.13*lift-.28*release]],
         scale:1,curl:.097+.31*b.touch+.05*lift,touch:true,edgePad:{obj:tag,weight:brush},
-        pole:[1172-97*lift-132*drop,1233,230],freedom:1-.86*brush});
+        pole:[1190+37*lift-145*drop,1233,231+25*lift],freedom:1-.86*brush});
       else h.right.hide();
       glow.material.opacity=b.ring*(.36+.35*cos(t*11));
       const point=local(tag,0,101,8);
@@ -364,7 +364,7 @@
         frame:[[.013-.173*ease,-.85839+.45*ease,.51284+.36*ease],[-.95246+.21*ease,.1455,.26768+.42*ease]],
         stroke:stroke.map(v=>v*(1-ease)),
         thumbRoll:[.05199-.176*thumb,-.06723+.195*thumb,-.08417-.016*thumb].map(v=>v*(1-ease)),
-        pole:[506-116*b.open-158*free,1260,234],freedom:ease});
+        pole:[255-49*b.open-26*free,1242,256+53*reach],freedom:ease});
       else h.left.hide();
       mark('curtain',clasp,50,7,35,142,136);
       mark('voile',bank,x-102,y-281,z,165,277);

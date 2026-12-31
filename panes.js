@@ -326,15 +326,15 @@
       const arc=sin(PI*cup),release=win(d,6.1,6.97,7.51,8.73)*(1-b.keep);
       const spread=win(d,5.99,6.85,7.39,8.61)*(1-b.keep);
       const outer=win(d,6.29,7.14,7.67,8.87)*(1-b.keep);
-      const to=offset([1102,784,663],-281*cup-218*pocket+32*arc,
-        16*b.dip-184*cup+9*sin(t*1.24)+34*b.depart+147*pocket+30*b.keep,
-        245*cup+16*arc-45*pocket);
+      const to=offset([1166,807,718],-302*cup-185*pocket+54*arc,
+        13*b.dip-177*cup+9*sin(t*1.24)+32*b.depart+134*pocket+23*b.keep,
+        136*cup+9*arc-42*pocket);
       h.right.place({pose:'easeOut',to:'support',curl:w*(.973-.413*pocket+.027*release-.053*settle),
         at:lift(to,w,1),scale:1,
         clavicle:.165*cup,
-        gripArc:[.218+w*(-.601-.267*cup+.207*pocket+.062*arc),
-          .729+w*(.33-.299*cup-.086*pocket),-.089+w*(-.083+.017*cup+.109*pocket),
-          -.24-w*(.247-.014*cup+.025*release-.072*pocket)],
+        gripArc:[.243+w*(-.215+.265*cup+.162*pocket+.038*arc),
+          1.04+w*(.267+.133*cup-.015*pocket-.014*arc),-.082+w*(-.172-.013*cup+.082*pocket),
+          -.265-w*(.432-.042*cup+.009*release-.095*pocket)],
         stroke:[-.15*w+.041*settle-.006*cup-.056*spread,-.161*w+.04*settle-.026*cup-.058*release,
           -.177*w+.046*settle+.012*cup-.047*outer,-.174*w+.057*settle+.01*cup-.028*outer]});
       const rest=b.maple?[-35,4,-43.58]:[-32,6,-24];
