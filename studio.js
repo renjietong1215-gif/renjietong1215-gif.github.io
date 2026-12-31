@@ -96,6 +96,28 @@ window.makeStudio=({T,scene,group,root,head,frame,canvas,camera,skull,coatZ,dres
     joints.value[i].set(...palm);
     for(let j=0;j<4;j++)joints.value[i+1+j].set(...tips[j]);
   }
+  // Occlusion stretches from the point of the elbow to the wrist.
+  // Project onto the desk in world space, so shadows stay in contact
+  // as the visitor moves the camera. The pen casts a narrower trace.
+  const bearings={value:Array.from({length:6},()=>new T.Vector4(-3000,-3000,-3000,1))};
+  function bearing(pair,a,b,r,h){
+    bearings.value[pair*2].set(a.x,-a.y,a.z,r);
+    bearings.value[pair*2+1].set(b.x,-b.y,b.z,h);
+  }
+  const cast=`
+        for(int k=0;k<3;k++) {
+          vec4 a=bearings[k*2], b=bearings[k*2+1];
+          vec2 axis=b.xz-a.xz;
+          vec2 d=bench.xz-a.xz;
+          float t=clamp(dot(d,axis)/max(dot(axis,axis),1.),0.,1.);
+          float width=mix(a.w,b.w,t);
+          float away=max(bench.y-mix(a.y,b.y,t)-width,0.);
+          float alpha=1.-smoothstep(2.,k==2?88.:145.,away);
+          vec2 diff=d-axis*t-vec2(1.,-1.)*(1.+.086*away);
+          float radius=width+.18*away;
+          float dd=dot(diff,diff)/(radius*radius);
+          softShadow=max(softShadow,(k==2?.37:.31)*alpha*exp(-dd*.83));
+        }`;
   function receiver(material,horizontal=false){
     const prev=material.onBeforeCompile.bind(material);
     const shaderName=material.customProgramCacheKey();
@@ -103,11 +125,12 @@ window.makeStudio=({T,scene,group,root,head,frame,canvas,camera,skull,coatZ,dres
     material.onBeforeCompile=s=>{
       prev(s);
       s.uniforms.pressure=joints;
+      if(horizontal)s.uniforms.bearings=bearings;
       s.vertexShader='varying vec3 bench;\n'+s.vertexShader.replace('#include <project_vertex>',`
         #include <project_vertex>
         vec3 p=(modelMatrix*vec4(transformed,1.)).xyz*500.;
         bench=vec3(650.+p.x,645.-p.y,p.z);`);
-      s.fragmentShader='varying vec3 bench;uniform vec3 pressure[10];\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+      s.fragmentShader=(horizontal?'uniform vec4 bearings[6];':'')+'varying vec3 bench;uniform vec3 pressure[10];\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
         float softShadow=0.;
         for(int j=0;j<10;j++){
           vec3 d=bench-pressure[j];
@@ -120,6 +143,7 @@ window.makeStudio=({T,scene,group,root,head,frame,canvas,camera,skull,coatZ,dres
           float falloff=(1.-smoothstep(14.,palm?184.:107.,-d.z))*(1.-smoothstep(1.,26.,d.z));
           softShadow=max(softShadow,(palm?.37:.42)*falloff*exp(-dot(uv,uv)*.68));
         }
+        ${horizontal?cast:''}
         outgoingLight*=1.-vec3(.59,.91,1.)*softShadow;
         #include <opaque_fragment>
       `);
@@ -127,7 +151,7 @@ window.makeStudio=({T,scene,group,root,head,frame,canvas,camera,skull,coatZ,dres
     return material;
   }
   const kit={T,scene,group,root,head,frame,canvas,camera,skull,coatZ,dressArm,renderer,readOutfit,
-    clamp,smooth,windowed,mix,blink,track,receiver,contact,P,coord,set,joint,table,local,rotate,mat,flat,gold,ivory,walnut,porcelain,pearl,tex,
+    clamp,smooth,windowed,mix,blink,track,receiver,contact,bearing,P,coord,set,joint,table,local,rotate,mat,flat,gold,ivory,walnut,porcelain,pearl,tex,
     mesh,ball,roundBox,ring,lathe,pipe,join,surface,point};
   return kit;
 };

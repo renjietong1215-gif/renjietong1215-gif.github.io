@@ -139,15 +139,26 @@
       const x=mix(739+6*sin(1.21*t),lip[0]+1.5,lift);
       const y=mix(814+5*sin(t*1.57)-19*enjoy,lip[1]+97*sin(theta)+3,lift);
       const z=mix(598,lip[2]+99*cos(theta),lift);
-      set(cup,x,y,z);rotate(cup,theta,-.085*(1-lift),.025*cos(t*1.17)*(1-lift));
-      liquid.rotation.x=-theta;liquid.position.y=-max(13+5*sip,93*abs(sin(theta))+2);
-      set(vapour,x,y-2,z+22);aroma(t,.92-.83*lift);
-      // The saucer hand follows the foot of the cup. The elbow on the
-      // handle side opens slightly first, before the first sip.
-      hands.left.place({pose:'cradle',at:local(cup,-52.08,179.92,90.43),basis:cup,frame:[[.80315,-.57561,.1537],[-.08646,.14264,.98599]],scale:.951,
-        pole:[332+35*lift,1260,216],freedom:1-smooth(.74,1,a.w)});
-      hands.right.place({pose:'cup',at:local(cup,191.25,46.81,42.31),basis:cup,frame:[[-.78709,-.16285,.59495],[.61187,-.08413,.78646]],scale:.951,
-        pole:[1080+177*lift,1243,230-45*lift+27*sip],freedom:1-smooth(.74,1,a.w)*(1-.41*lift)});
+      // Carry the service by its loop. A second hand supports the foot.
+      // Turn the cup and both grips together while lifting it off the table.
+      const fromTable=smooth(0,.424,1-a.w);
+      set(cup,x-92*fromTable,y,z+67*fromTable);
+      rotate(cup,theta,-.085*(1-lift),.025*cos(t*1.17)*(1-lift));
+      if(fromTable>0){
+        const axis=S.P(.198,-.277,-.085);
+        cup.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(axis.clone().normalize(),axis.length()*fromTable));
+      }
+      liquid.quaternion.copy(cup.quaternion).invert();
+      liquid.position.y=-27-4.3*sip;
+      set(vapour,x-92*fromTable,y-2,z+22+67*fromTable);aroma(t,.92-.83*lift);
+      hands.left.place({pose:'cradle',to:'footLow',curl:smooth(.014,.259,1-a.w),basis:cup,at:local(cup,-46.539,177.37,80.894),scale:.951,
+        frame:[[.89023,-.4328,.14202],[-.01574,.28237,.95918]],
+        stroke:[-.02139,-.10799,.07437,-.05527],thumbRoll:[-.03438,.10809,.06333],
+        pole:[332+35*lift-51*fromTable,1260,216+29*fromTable],clavicle:-.165*fromTable});
+      hands.right.place({pose:'cup',to:'loopLow',curl:smooth(.027,.322,1-a.w),basis:cup,at:local(cup,185.021,44.551,46.575),scale:.951,
+        frame:[[-.83922,-.25443,.48061],[.52862,-.17433,.83076]],
+        stroke:[-.08722,-.01068,.1,-.06032],thumbRoll:[.01854,-.02018,.09967],
+        pole:[1080+177*lift-86*fromTable,1243,230-45*lift+27*sip-49*fromTable],clavicle:.18*fromTable});
       mark('cup',cup,0,53,80,167,110);mark('steam',cup,0,-75,0,94,83);
     }
     function tap(a,z){
@@ -215,20 +226,203 @@
       const a=2*PI*s,r=132-31*t+(1-t)*1.6*sin(48*a);
       return [r*sin(a),-17+47*t+3.6*sin(3*a)*(1-t),r*cos(a)];
     },paper);
-    const grounds=mat(0x613223,.91),lights=mat(0xc4844f,.54);
-    const bed=ball(pour,'Coffee bed',0,3,0,119,6,118,grounds);
-    const bloom=joint(pour,'Bloom',0,-4,0);
-    ball(bloom,'Bubbles',0,0,0,76,5,74,crema);
-    for(let i=0;i<33;i++){
-      const a=i*2.4,r=12+68*sqrt(i/33),s=2.35+1.76*cos(i*2.33);
-      ball(bloom,'Bubble',r*cos(a),-5,r*sin(a),s,1.44,s,i%2===0?grounds:lights);
-    }
-    const ripple=ring(pour,'Gold ripple',0,-11,0,21,1.9,lights);
     const vapour=steam(parent,675,817,637,.94);
-    const water=mat(0xb6deeb,.14,.09,{transparent:true,opacity:.79,depthWrite:false});
-    const thread=flat(0xfffbef,{transparent:true,opacity:.8,depthWrite:false});
-    const stream=mesh(parent,'Stream',new T.CylinderGeometry(4.84,3.6,1,11),water);
-    const reflection=mesh(parent,'Flow glint',new T.CylinderGeometry(1.67,1.12,1,8),thread);
+    const V=T.Vector3;
+    function cues(t,check){
+      const inspection=t-(check??-50);
+      const peek=max(windowed(t,4.16,5.78,7.31,8.99),windowed(inspection,.12,1.47,2.57,3.93));
+      const first=windowed(t,1.47,2.22,3.52,4.07);
+      const slow=windowed(t,8.67,9.56,13.68,14.68);
+      const resume=windowed(inspection,3.83,4.57,6.95,7.8);
+      const pour=max(first,slow,resume)*(1-smooth(.02,.43,peek));
+      const circle=2.71*t+.22*sin(t*2.03)+.44*sin(.93*t)-.18*first;
+      return {inspection,peek,first,slow,pour,circle};
+    }
+    function course(t,{peek,pour,first,circle},held){
+      const q=pour*held,phi=-.038-q*(.342+.019*cos(circle))+.063*peek;
+      const radius=mix(30,14,first);
+      // Aim slightly upstream. The water leaves the gooseneck with
+      // forward momentum and travels for a fraction of the circle.
+      const endX=669+q*radius*sin(circle),endY=686+6*sin(1.65*t);
+      const x=mix(366-19*peek,endX-278*cos(phi)+84*sin(phi),q);
+      const y=mix(762-13*sin(t*1.44)+23*peek,endY+278*sin(phi)+84*cos(phi),q);
+      return {q,phi,x,y,depth:602+q*radius*cos(circle)};
+    }
+    const clock={value:0},wetness={value:0},pool={value:new V()},eddies={value:Array.from({length:6},()=>new V())};
+    const flecks=tex(512,512,(c,w,H)=>{
+      let seed=10384;
+      const rnd=()=>((seed=seed*16807%2147483647)/2147483647);
+      c.fillStyle='#915641';c.fillRect(0,0,w,H);
+      for(let j=0;j<13800;j++){
+        const x=w*rnd(),y=H*rnd(),r=.7+rnd()*3.6;
+        c.fillStyle=['#381814ba','#fcd399ba','#a34722ab','#411a1ab4','#ffc27eae'][j%5];
+        c.beginPath();c.ellipse(x,y,r,r*.63,5*rnd(),0,2*PI);c.fill();
+      }
+    });
+    const grounds=new T.ShaderMaterial({
+      uniforms:{clock,wetness,pool,eddies,flecks:{value:flecks}},side:T.DoubleSide,
+      vertexShader:`
+        varying vec2 bed;
+        void main(){
+          bed=position.xz;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+      fragmentShader:`
+        varying vec2 bed;
+        uniform sampler2D flecks;
+        uniform float clock,wetness;
+        uniform vec3 pool,eddies[6];
+        void main(){
+          float grain=texture2D(flecks,.5+bed/239.).r;
+          float r=length(bed);
+          vec2 p=bed-pool.xy;
+          float salt=sin(.17*bed.x+sin(.083*bed.y+clock*.8))*3.4+cos(.23*bed.y+.13*bed.x)*2.6;
+          float border=77.*wetness+.72*salt+11.*grain;
+          float bloom=1.-smoothstep(border-32.,border+9.,r);
+          vec3 grounds=mix(vec3(.073,.024,.017),vec3(.126,.043,.024),grain);
+          float foam=0.;
+          for(int j=0;j<6;j++){
+            vec3 e=eddies[j];
+            float len=length(bed-e.xy);
+            foam=max(foam,e.z*(1.-smoothstep(4.,45.,len+salt*.6)));
+          }
+          vec3 caramel=mix(vec3(.24,.064,.023),vec3(.73,.324,.111),foam*.65+grain*.57);
+          vec3 liquid=mix(grounds*(1.-.42*wetness),caramel,max(foam*.81,bloom*.88));
+          float rim=length(p);
+          liquid*=1.-.59*(1.-smoothstep(1.,11.,rim))*pool.z;
+          for(int j=0;j<2;j++){
+            float age=fract(clock*3.07+.5*float(j));
+            float line=abs(length(p*vec2(1.,.95))-age*40.+1.24*sin(bed.y*.19));
+            liquid+=vec3(.39,.247,.133)*(1.-smoothstep(.5,2.8,line))*(1.-age)*pool.z;
+          }
+          float glint=.61*pow(max(0.,sin(bed.x*.88+sin(.74*bed.y+clock)*.94)),8.)*foam*grain;
+          liquid+=glint*vec3(1.,.74,.42);
+          liquid*=1.-.68*smoothstep(103.,120.,r);
+          gl_FragColor=vec4(liquid,1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`
+    });
+    const bed=surface(pour,'Coffee bed',96,16,(s,t)=>{
+      const a=2*PI*s;
+      return [119*t*cos(a),-4+8*t*t,119*t*sin(a)];
+    },grounds);
+    const cream=mat(0xf8c18b,.43),honey=mat(0xb76533,.42);
+    const foamGroup=joint(pour,'Bloom');
+    const foam=Array.from({length:45},(_,i)=>ball(foamGroup,'Pinhead of crema',0,0,0,1,1,1,i%5?honey:cream));
+    const jet=new T.ShaderMaterial({
+      uniforms:{clock},side:T.DoubleSide,transparent:true,depthWrite:false,
+      vertexShader:`
+        varying vec2 thread;
+        void main(){
+          thread=uv;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+      fragmentShader:`
+        uniform float clock;
+        varying vec2 thread;
+        void main(){
+          float t=thread.y*17.+clock*15.;
+          float x=thread.x*6.2831853+.14*sin(t)+.11*sin(t*.48);
+          float edge=pow(abs(cos(x)),5.);
+          float light=pow(max(0.,sin(x-.42)),8.)*(.76+.25*sin(t));
+          vec3 color=mix(vec3(.41,.55,.64),vec3(1.,.847,.629),edge);
+          color+=vec3(.76,.85,.947)*light;
+          gl_FragColor=vec4(color,.41+.29*edge+.36*light);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`
+    });
+    const ringCount=38,cols=12;
+    const stream=surface(parent,'Stream',cols,ringCount,(u,v)=>[u,v,0],jet);
+    stream.frustumCulled=false;stream.renderOrder=4;
+    const beads=Array.from({length:7},()=>ball(parent,'Rill',0,0,0,1,1,1,
+      mat(0xfff4db,.17,.08,{transparent:true,opacity:.82})));
+    const dip=new V(),landing=new V(),spin=new T.Euler(),inv=new T.Matrix4();
+    const arc=Array.from({length:ringCount+1},()=>new V());
+    const radii=new Float32Array(ringCount+1);
+    function drop(t,check,held,dt,p){
+      const u=t-dt;
+      const {q,x,y,depth,phi}=course(u,cues(u,check),held);
+      const flow=smooth(.597,.923,q);
+      p.set(279,83.5,20).applyEuler(spin.set(.086,-.05*q,phi,'ZYX'));
+      p.x+=x+dt*(94+79*flow);
+      p.y-=y+dt*(108+54*flow)+4340*dt*dt;
+      p.z+=depth-dt*22;
+      return flow;
+    }
+    function falls(t,check,w){
+      const supply=smooth(.84,1,w),wet=smooth(2.053,3.91,t);
+      clock.value=t;wetness.value=wet;
+      stream.visible=false;
+      // Work in the tilted dripper's frame for the landing point.
+      // Solve for intersection with the actual ground surface, then
+      // render particles emitted at progressively earlier instants.
+      pour.updateWorldMatrix(true,false);
+      inv.copy(pour.matrixWorld).invert().multiply(parent.matrixWorld);
+      function intercept(s,dst){
+        let low=0,high=.265;
+        for(let j=0;j<11;j++){
+          const mid=(low+high)*.5;
+          drop(s,check,supply,mid,dip);
+          landing.copy(dip).applyMatrix4(inv);
+          const height=4-8*(landing.x**2+landing.z**2)/14161;
+          if(landing.y>height)low=mid;
+          else high=mid;
+        }
+        const force=drop(s,check,supply,high,dip);
+        landing.copy(dip).applyMatrix4(inv);
+        const r=sqrt(landing.x**2+landing.z**2);
+        dst.set(landing.x,landing.z,force*(1-smooth(97,112,r)));
+        return high;
+      }
+      const hit=pool.value;
+      const time=intercept(t,hit);
+      const pos=stream.geometry.attributes.position;
+      const high=supply>.02&&t>1.56;
+      for(let j=0;j<=ringCount&&high;j++){
+        const age=(time+.001)*j/ringCount;
+        const f=drop(t,check,supply,age,arc[j]);
+        const width=7.14*sqrt(f)*pow(1+age*39,-.327);
+        radii[j]=width*(.97+.068*sin((t-age)*43)+.035*sin(t*9-j*.38));
+        if(f>.002)stream.visible=true;
+      }
+      if(stream.visible){
+        for(let j=0;j<=ringCount;j++){
+          const p=arc[j],v=arc[min(j+1,ringCount)],u=arc[max(j-1,0)];
+          const ax=Math.atan2(v.x-u.x,u.y-v.y);
+          for(let k=0;k<=cols;k++){
+            const a=k*2*PI/cols,r=radii[j];
+            pos.setXYZ(j*(cols+1)+k,p.x+r*cos(ax)*cos(a),p.y+r*sin(ax)*cos(a),p.z+r*sin(a));
+          }
+        }
+        pos.needsUpdate=true;
+      }
+      const surfaceHit=dip.clone();
+      for(const [i,e] of eddies.value.entries()){
+        if(i)intercept(t-.117*i,e);
+        else e.copy(hit);
+        e.z*=1.-.115*i;
+      }
+      foamGroup.visible=wet>.006||hit.z>.01;
+      if(foamGroup.visible)for(const [i,o] of foam.entries()){
+        const e=eddies.value[i%6];
+        const a=2.4*i+.12*sin(1.62*t+i),r=(18+58*sqrt(i/45))*(1-.71*e.z);
+        const x=r*cos(a)+e.x*e.z,z=r*sin(a)+e.y*e.z;
+        const size=(.7+.32*cos(i*5.56)+.135*sin(4.5*t+i*.51))*(2.5*wet+1.9*e.z);
+        const h=4-8*(x*x+z*z)/14161;
+        set(o,x,-h,z);o.scale.set(size,size*.51,size*.9);
+      }
+      for(const [i,o]of beads.entries()){
+        const step=(t*5.4+i*.714)%1;
+        o.visible=hit.z>.39&&step<.5;
+        if(!o.visible)continue;
+        const r=step*31,f=i*2.4+t*.55;
+        set(o,surfaceHit.x+r*cos(f),-surfaceHit.y-9.6*sin(2*PI*step),surfaceHit.z+r*sin(f));
+        o.scale.setScalar((1.67+.63*cos(i))*hit.z*(1.-step));
+      }
+      return wet;
+    }
     const oak=tex(1024,128,(c,w,h)=>{
       c.fillStyle='#bd815f';c.fillRect(0,0,w,h);
       for(let i=0;i<190;i++){
@@ -246,13 +440,7 @@
     const shadow=mesh(parent,'Contact shadow',new T.PlaneGeometry(354,57),flat(0xffffff,{map:shadowMap,transparent:true,depthWrite:false}),710,1136,767);
     function pose(a){
       const {state:m,t}=a;
-      const inspection=t-(m.check??-50);
-      const peek=max(windowed(t,4.16,5.78,7.31,8.99),windowed(inspection,.12,1.47,2.57,3.93));
-      const first=windowed(t,1.47,2.22,3.52,4.07);
-      const slow=windowed(t,8.67,9.56,13.68,14.68);
-      const resume=windowed(inspection,3.83,4.57,6.95,7.8);
-      const pour=max(first,slow,resume)*(1-smooth(.02,.43,peek));
-      const circle=2.71*t+.22*sin(t*2.03)+.44*sin(.93*t)-.18*first;
+      const {inspection,peek,first,slow,pour,circle}=cues(t,m.check);
       m.peek=peek;m.pour=pour;m.first=first;m.circle=circle;
       const inspect=max(windowed(t,5.85,6.16,6.67,7.19),windowed(inspection,1.47,1.89,2.31,2.73));
       // Check the tip, then the bloom. Hesitate over the bubbles and
@@ -273,44 +461,32 @@
     }
     function place(a,mark){
       const {t,w,state:m}=a;
-      const {peek,pour:flow,first,circle}=m;
-      // Keep both handles within reach while she brings the carafe
-      // and kettle up from behind the edge of the fixed counter.
-      const q=flow*smooth(.84,1,w);
+      const {q,phi,x,y,depth}=course(t,m,smooth(.84,1,w));
       const off=1-w;
-      const slide=115*off;
+      const carry=smooth(0,.68,off),tray=smooth(0,.49,off);
+      // The glass rests on the wood throughout the approach and retreat.
+      const slide=90*off;
       counter.material.opacity=smooth(0,.26,w);
       shadow.material.opacity=counter.material.opacity;
-      setDown.position.x=690+slide;shadow.position.x=710+slide;
-      setDown.position.y=-824-415*off;
-      const phi=-.038-q*(.342+.019*cos(circle))+.063*peek;
-      const radius=mix(28,13,first);
-      const endX=684+q*radius*sin(circle),endY=692+5*sin(1.65*t);
-      const x=mix(366-19*peek,endX-278*cos(phi)+84*sin(phi),q);
-      const y=mix(762-13*sin(t*1.44)+23*peek,endY+278*sin(phi)+84*cos(phi),q);
-      const depth=622+q*radius*cos(circle);
-      set(kettle,x-29*off,y+575*off,depth);rotate(kettle,.086,-.05*q,phi);
-      const from=local(tip,3,1,0,parent);
-      const strength=smooth(.57,.89,q);
-      const contact=[from[0]+5,816,from[2]+2];
-      const edge=contact.map((v,i)=>mix(from[i],v,smooth(.53,.87,q)));
-      join(stream,edge,from);join(reflection,[edge[0]-1.72,edge[1],edge[2]+4],[from[0]-2,from[1],from[2]+4.4]);
-      stream.visible=reflection.visible=strength>.04;
-      stream.scale.x=stream.scale.z=.29+.71*strength;
-      water.opacity=.72+.067*sin(t*37);
-      const wet=smooth(2.02,4,t);
-      const foam=wet*(.77+.13*sin(2*t)+.24*q);
-      bloom.scale.setScalar(.005+foam);
+      set(setDown,690+slide,824+415*off,602+65*tray);
+      set(counter,650,1205+415*off,760+65*tray);
+      set(shadow,710+slide,1132+415*off,767+65*tray);
+      set(kettle,x-29*off+22*carry,y+575*off,depth+26*carry);
+      rotate(kettle,.086+.281*carry,-.05*q-.091*carry,phi+.142*carry);
+      const wet=falls(t,m.check,w);
       drink.scale.y=.32+wet*.226+.54*smooth(9.1,14.7,t);
       drink.scale.x=drink.scale.z=1.018-.038*drink.scale.y;
-      ripple.position.x=from[0]-685;ripple.scale.setScalar(.01+strength*(.41+1.23*((t*2.81)%1)));
       vapour(t,wet*(.78+.19*q)*smooth(.92,1,w));
       // With weight on the handle, pouring comes from the forearm. The
       // free elbow follows the lightly supported glass, close to her side.
-      hands.left.place({at:local(kettle,-194.18,18.68,54.53),basis:kettle,frame:[[.68383,-.47312,.55546],[-.51302,.22956,.8271]],scale:.955,pose:'kettle',
-        pole:[181-29*q,1246,238-49*q],freedom:1-smooth(.41,1,w)});
-      hands.right.place({at:local(setDown,211.67,219.58,26.74),basis:setDown,frame:[[-.56047,-.13473,.81714],[.82774,-.12315,.54744]],scale:.955,pose:'carafe',
-        pole:[1057,1291,194],freedom:1-w});
+      hands.left.place({pose:'kettle',basis:kettle,at:local(kettle,-190.98,20.811,46.034),scale:.955,
+        frame:[[.72247,-.38909,.57153],[-.51111,.25613,.82047]],
+        stroke:[-.0209,-.04802,.04669,-.06748],thumbRoll:[.00407,.00382,.01934],
+        pole:[181-29*q+53*carry,1246+6*carry,238-49*q+8*carry],clavicle:.033*carry});
+      hands.right.place({pose:'carafe',basis:setDown,at:local(setDown,214.71,219.335,22.209),scale:.955,
+        frame:[[-.50978,.02968,.85979],[.85906,-.03614,.51059]],
+        stroke:[.01077,.1479,-.09723,-.01964],thumbRoll:[-.02893,.03591,.02414],
+        pole:[1057-8*tray,1291,194],clavicle:.021*tray});
       mark('pot',kettle,0,0,30,166,127);
       mark('filter',pour,0,32,0,156,101);
       mark('server',setDown,0,226,0,147,97);

@@ -78,14 +78,24 @@ window.SakuraMoves=(()=>{
     }
     function place(a,mark){
       const {state:b,w,t}=a;
-      const arc=.21*sin(t*1.64)+b.beat;
-      const center=[306+15*sin(t*2)-106*b.beat+49*b.settle,476+84*b.settle+9*cos(t*2.01)+6*b.nod,567+26*sin(2.8*t)];
-      const fingers=b.beat+.045*sin(t*3);
-      const tilt=-.14-arc*.64-.46*b.beat;
-      const k=h.left.place({pose:'easeOut',to:'spread',at:lift(center,w,-1,1446),scale:1,
-        frame:[[tilt,-.92*w+.24*(1-w),.13+.68*(1-w)],[-.25-.19*b.beat-.38*b.settle,.09,-1]],
-        freedom:.92,pole:[353,1251,193],curl:w*(.918-.55*b.settle+.053*sin(2.71*t)),
-        stroke:[.031*sin(6*t),fingers*.24,fingers*.39,fingers*.52]});
+      // Lead with the elbow and let the smaller joints settle later.
+      // Between greetings the fingers stay long, lightly gathered and
+      // in profile. Closing the little finger into the palm here made
+      // its tip disappear behind the other two fingers.
+      const ready=smooth(.12,.81,w);
+      const arc=.064*sin(t*1.64)+b.beat;
+      const center=[271+11*sin(t*2)-121*b.beat+34*b.settle,
+        484+91*b.settle+8*cos(t*2.01)+6*b.nod,519+18*sin(2.8*t)+11*b.settle];
+      const sway=b.beat+.029*sin(3*t);
+      const tilt=-.078-.78*arc+.092*b.settle-.39*(1-ready);
+      const at=lift(center,w,-1,1446),low=smooth(646,1225,at[1]);
+      at[0]-=128*low;at[2]-=134*low;
+      const k=h.left.place({pose:'ease',to:'spread',at,scale:1,
+        frame:[[tilt-.63*low,-.91*w+.077*(1-w),.253+.56*(1-w)-.24*low],
+          [-.152-.33*b.beat+.08*b.settle-.24*(1-ready),.056,-1]],
+        freedom:.97,pole:[302+23*b.settle+54*low,1252,202+71*low],
+        curl:ready*(.55+.364*b.wave-.47*b.settle+.033*sin(2.71*t)),
+        stroke:[.022*sin(5*t),sway*.128,sway*.196,sway*.264]});
       mark('greet',table,...offset(k[1],0,88),119,145);
       S.response.waft={p:position(S,k[0]),force:.24*b.wave,dir:-1};
     }
@@ -96,8 +106,92 @@ window.SakuraMoves=(()=>{
     return {pose,place,tap};
   });
 
+  // The top of the window seat yields to the outside of the elbow.
+  // The piping and corners stay fixed, including when she nods off.
+  function bolster(S,parent,h){
+    const {T,surface,joint,tex,mat,smooth,clamp}=S;
+    const chair=joint(parent,'Window seat');
+    const weave=tex(1024,1024,(c,w,h)=>{
+      c.fillStyle='#485283';c.fillRect(0,0,w,h);
+      for(let j=0;j<2;j++){
+        const y=701+j*64;
+        c.fillStyle='#262e5b';c.fillRect(0,y+3,w,8);
+        const line=c.createLinearGradient(0,y-3,0,y+6);
+        for(const [t,v] of [[0,'#a07051'],[.28,'#ffedc0'],[.5,'#dcb076'],[1,'#865345']])line.addColorStop(t,v);
+        c.fillStyle=line;c.fillRect(0,y-3,w,9);
+      }
+      c.fillStyle='#eaca91';c.strokeStyle='#b39c84';c.lineWidth=1.8;
+      for(let i=0;i<18;i++){
+        const x=32+56*i,y=735;
+        c.beginPath();c.moveTo(x-25,y);c.lineTo(x,y+19);c.lineTo(x+25,y);c.lineTo(x,y-19);c.closePath();c.stroke();
+        c.beginPath();c.moveTo(x-10,y);c.quadraticCurveTo(x,y,x,y-13);
+        c.quadraticCurveTo(x,y,x+10,y);c.quadraticCurveTo(x,y,x,y+13);
+        c.quadraticCurveTo(x,y,x-10,y);c.fill();
+      }
+      for(let i=0;i<w;i+=3){c.fillStyle='#fff0eb0d';c.fillRect(i,0,1,h)}
+      for(let j=0;j<h;j+=3){c.fillStyle='#19143821';c.fillRect(0,j,w,1)}
+    });
+    const cloth=mat(0xffffff,.69,.07,{map:weave,side:T.DoubleSide,vertexColors:true});
+    const cx=977,cz=542,width=389,depth=211,thick=113;
+    const top=[],square=x=>x*x;
+    const outer=surface(chair,'Embroidered silk',96,84,(u,v,i,j)=>{
+      const t=2*u-1,s=Math.sqrt(max(0,1-t**6)),angle=(v-.5)*2*PI;
+      const widthZ=sin(angle),rise=s*cos(angle)*Math.sqrt(1+widthZ*widthZ);
+      const x=cx+width*t,z=cz+depth*s*widthZ,y=thick*(1-rise);
+      const pleat=.89+.11*cos(44*u+.5*widthZ)*exp(-2.8*s);
+      if(rise>.01)top.push([i+j*97,x,y,z,smooth(0,.36,rise),pleat]);
+      return [x,y,z,u,v,pleat,pleat,pleat];
+    },cloth);
+    outer.frustumCulled=false;
+    const geo=outer.geometry,pos=geo.attributes.position,shade=geo.attributes.color;
+    const fore=h.right.mount.getObjectByName('Continuous forearm');
+    const matrix=new T.Matrix4(),v=S.P();
+    function prepare(w){
+      const look=S.readOutfit();
+      const long=SakuraSleeves.cuts[look].long;
+      const seam=long?{knit:46,lilac:47,hydrangea:62,maple:40,iris:37,garnet:28,magnolia:14}[look]:0;
+      chair.position.y=-1098-(seam||0)-377*(1-smooth(.764,.986,w));
+      chair.visible=w>.765;
+      return !long&&chair.visible?{free:true,ledge:chair}:null;
+    }
+    function settle(){
+      if(!chair.visible)return;
+      const obj=!SakuraSleeves.cuts[S.readOutfit()].long?fore:S.frame.getObjectByName('Set-in sleeve 1').children[0];
+      chair.updateWorldMatrix(true,false);obj.updateWorldMatrix(true,false);
+      matrix.copy(chair.matrixWorld).invert().multiply(obj.matrixWorld);
+      const p=obj.geometry.attributes.position;
+      let x0=cx,z0=cz,maxDepth=0;
+      const load=(x,z)=>exp(-square((x-x0)/143)-square((z-z0)/175));
+      // Find the contact patch first. The first displaced vertex may
+      // instead be a pleat near the edge of the cushion.
+      for(let pass=0;pass<2;pass++){
+        for(let i=0;i<p.count;i++){
+          v.fromBufferAttribute(p,i).applyMatrix4(matrix);
+          if(v.y>2||v.z<cz-depth)continue;
+          const f=1-((v.x-cx)/width)**6,b=(v.z-cz)/depth;
+          if(f<=b*b)continue;
+          const rise=Math.sqrt(f-b**4/f);
+          const reach=1.81-v.y-thick*(1-rise);
+          if(pass===0){
+            if(reach>maxDepth){maxDepth=reach;x0=v.x;z0=v.z}
+          }else if(reach>0)maxDepth=max(maxDepth,reach/max(.015,load(v.x,v.z)*smooth(0,.36,rise)));
+        }
+      }
+      const sink=min(94,maxDepth);
+      for(const [i,x,y,z,w,tone] of top){
+        const amount=w*load(x,z),occlude=amount*amount*smooth(0,11,sink);
+        pos.setY(i,-y-sink*amount);
+        shade.setXYZ(i,tone-.57*occlude,tone-.64*occlude,tone-.55*occlude);
+      }
+      pos.needsUpdate=shade.needsUpdate=true;
+      geo.computeVertexNormals();
+    }
+    return {prepare,settle};
+  }
+
   register('nap',16.6,[.25,2.02,.81,1.4,2.16],(S,parent,h)=>{
     const {windowed:win,smooth,blink,table}=S;
+    const seat=bolster(S,parent,h);
     function pose(a){
       const {t,state:b}=a,dt=elapsed(a,'wake');
       const waking=b.wake?smooth(0,.43,dt):0,reveal=win(dt,.12,.39,.71,1.2);
@@ -110,21 +204,32 @@ window.SakuraMoves=(()=>{
       const close=max(soft,win(t,5.42,6.27,10.96,11.89),win(t,11.94,12.09,12.35,12.67))*(1-waking);
       b.rest=rest;b.sleep=close;b.stir=max(stir,reveal);b.slip=slip;
       return {look:.47-.53*waking,down:.46*tired+.23*rest,gazeX:.77*rest-.52*waking,gazeY:.87*tired-.16*reveal,
-        focus:.34*tired,narrow:tired,neck:.06+.12*tired+.062*slip-.061*reveal+.01*breathe,
-        lean:.013+.102*rest+.045*slip+.004*breathe,spine:-.055*rest,shift:39*rest,
-        sink:16*rest+12*slip+3*breathe*close,tilt:-.143*rest-.025*slip+.038*reveal,
+        focus:.34*tired,narrow:tired,neck:.037+.093*tired+.041*slip-.056*reveal+.009*breathe,
+        lean:.068+.069*rest+.018*slip+.006*breathe,spine:-.051*rest,shift:46*rest,
+        sink:19*rest+7*slip+2*breathe*close,tilt:-.154*rest-.023*slip+.03*reveal,
         inhale:close*breathe*.82,blink:max(blink(t,1.38,1.48),blink(t,13.7),blink(dt,1.17),blink(dt,1.7)),
         asym:.33*reveal,brow:.42*reveal-.17*tired,close,part:.32*reveal+.12*tired,
         smile:.096*rest+.32*smooth(11.91,13.98,t)+.4*waking*smooth(1.18,2.1,dt),blush:.43*waking*smooth(.41,1.13,dt)};
     }
     function place(a,mark){
       const {state:b,w,t}=a;
-      const tip=face(S,812-8*b.rest,399+65*(1-b.rest)+3*b.slip,20+81*(1-b.rest));
-      const side=.21+.065*sin(t*.89)+.13*b.rest;
-      const fingers=h.right.place({pose:'easeOut',to:'restCheek',curl:w*(.73+.27*b.rest),
-        at:offset(lift(tip,w,1,1542),0,0,179*sin(PI*w)),scale:1,touch:true,pole:[1081,1226,160+164*w*w],freedom:1-.12*w,
-        frame:[[-side,.1-1.06*w,.54-.86*w],[.83,.06,.72]],
-        stroke:[0,.026+.033*b.rest,.063*b.rest,.078*b.rest]});
+      // Settle the heel of the palm beside the jaw before letting her
+      // eyes close. A startle raises the chin before she lowers her hand.
+      const aside=1-b.rest,settle=smooth(.65,.967,w);
+      const at=S.local(S.head,789.7+29*aside,459.5+46*aside,184.1+83*aside);
+      // Carry the fingers around the outside of the elbow on a single
+      // arc. Interpolating the two opposite directions through zero
+      // made the elbow change sides while the wrist was below the crop.
+      const f=smooth(.033,.99,w),g=1-f;
+      const along=[-.251,.38,.883].map((x,i)=>x*g**3+[-.54,-.29,.96][i]*3*g*g*f
+        +[-.545,-1.03,.18][i]*3*g*f*f+[.11659,-.77126,-.62576][i]*f**3);
+      const fingers=h.right.place({pose:'easeOut',to:'restCheek',curl:settle,scale:1,basis:S.head,rest:seat.prepare(w),
+        at:offset(lift(at,w,1,1542),0,0,144*sin(PI*w)),pole:[1070-140*w*w,1232-112*w,120+386*w*w],
+        frame:[along,mix3([.94,-.11,.14],[.95336,-.0897,.28819],f)],clavicle:.218*w,
+        freedom:(.21+.79*smooth(.135,.547,w))*(1-smooth(.8,1,w)*(1-.64*aside)),
+        stroke:[-.04177,.06125,.04388,-.15274].map(x=>x*settle),
+        thumbRoll:[.07602,-.06623,-.11266].map(x=>x*settle)});
+      seat.settle();
       mark('doze',table,...offset(fingers[1],-62,29),215,192);
       S.response.dream={p:position(S,offset(fingers[0],98,-35)),rest:b.sleep,wake:b.stir};
     }
@@ -142,8 +247,8 @@ window.SakuraMoves=(()=>{
     const {windowed:win,smooth,blink,local,head,table,mix}=S;
     // Corresponding to the raised lapel, braid, or cape under the curl.
     // Offset only the lower contact. The ribbon lives in the head frame.
-    const collar={maple:53,magnolia:-4,lilac:11,hydrangea:18,celeste:20,
-      knit:0,rose:5,jade:5,garnet:53,nocturne:-9,iris:6};
+    const collar={maple:53,magnolia:-4,lilac:11,hydrangea:18,celeste:26,
+      knit:0,rose:33,jade:34,garnet:53,nocturne:0,iris:6,solstice:30,pearl:25,moon:28};
     function pose(a){
       const {state:b,t}=a;
       const retry=elapsed(a,'repeat'),side=b.side??-1;
@@ -179,12 +284,16 @@ window.SakuraMoves=(()=>{
       const p=b.pull,v=b.slide,contact=b.grasp;
       const release=1-contact;
       const sweep=smooth(.013,1,v),lift=.67*smooth(.015,.57,v)+.33*sweep;
-      const lateral=right?924+31*sweep-25*sin(PI*v):381+128*sweep;
+      // Catch the free edge, clear of the fixed rose. Let the thumb stay
+      // on the inside of the loop while the fingers brush the right tail.
+      const fold=(right?1:.57)*(1-smooth(.13,.64,v));
+      const lateral=(right?924+31*sweep-25*sin(PI*v):381+128*sweep)+sign*24*fold;
       const along=(right?412+170*v:477+194*v)+1.8*sin(t);
       const seam=right?2:collar[S.readOutfit()]||0;
-      const height=(right?86.3:77.4)+57*p+27*release+(right?64:150)*lift+46*sin(PI*v)
+      const comb=right?smooth(.35,.89,v)*w:0;
+      const height=(right?86.3:78.64)+57*p+27*release+(right?64:150)*lift+46*sin(PI*v)
         +seam*smooth(.55,.96,v);
-      const path=local(head,lateral+sign*12*p,along-5.6*p,height);
+      const path=local(head,lateral+sign*12*p,along-5.6*p+8*fold,height-7.8*p*fold-2.54*comb);
       // Move around the shoulder on a slight arc. A straight-in reach
       // compresses the elbow very abruptly just before the fingers arrive.
       const pivot=local(S.frame,right?935:409,737,94);
@@ -193,20 +302,31 @@ window.SakuraMoves=(()=>{
       const angle=mix(-1.065,Math.atan2(up,dz),phase);
       const r=mix(791,Math.hypot(up,dz),w)+95*sin(w*PI);
       const grip=[path[0]+sign*(74*(1-w)+56*sin(w*PI)),pivot[1]-r*sin(angle),pivot[2]+r*cos(angle)];
+      // The deep midnight flounce lies close to the returning thumb.
+      // Clear the rolled border on the way round the curl. Both the
+      // shoulder and the facing keep their cut, even on repeated tugs.
+      if(S.readOutfit()==='celeste'){
+        grip[2]+=w*(right?31*smooth(.42,.907,v):39*win(v,.001,.147,.319,.566));
+      }
       const g=right?h.right:h.left;
       const close=w*(contact+.313*v);
+      // Retract the clavicle as her left hand approaches the bow.
+      // Keep the round trip on one elbow arc, including a second tug.
+      const rise=right?w*(1-lift):0;
       const tips=g.place({pose:'float',to:'ribbonPin',curl:close,at:grip,
         // Shift from the pinch point to the heel of the hand as it
         // opens. This keeps the elbow forward, clear of the upper sleeve.
         anchor:[43-104*v,-46+25*v,-57+23*v],scale:1,
-        clavicle:.377*lift*w,
+        clavicle:.377*lift*w+.293*rise,thumbRoll:[0,-.029*rise*contact-.094*fold*w-.089*comb,0],
         gripArc:[mix(.39,(right?.397:.52)+v*(right?-.071:-.06),w),
-          mix(.46,right?.998:1.15,w)-(right?-.052:.468)*v*w,
-          mix(-.13,right?.348:.173,w)-v*w*(right?.302:.127),
-          mix(.453,right?.274:.34,w)+v*w*(right?.27:.204)],
-        stroke:[.021*b.tug,.03*b.tug,.022+.018*v,.031+.024*v]});
+          mix(.46,right?.998:1.15,w)-(right?-.052:.468)*v*w-.04*rise-.173*fold*w+.217*comb,
+          mix(-.13,right?.348:.173,w)-v*w*(right?.302:.127)-.121*rise+.037*fold*w,
+          mix(.453,right?.274:.34,w)+v*w*(right?.27:.204)+.167*rise-.029*fold*w-.052*comb],
+        bend:-.072*comb,stroke:[.021*b.tug,.03*b.tug-.014*comb,.022+.018*v-.126*comb,.031+.024*v-.168*comb]});
       mark('bow',table,...offset(tips[0],sign*14,13),123,111);
-      S.response.twirl={p:position(S,tips[0]),tug:b.tug,slide:b.slide,sign};
+      const glint=local(head,right?887:432,right?377:445,101);
+      const shimmer=win(t,3.55,3.86,3.99,4.75)+.74*win(t,9.01,9.43,9.57,10.04);
+      S.response.twirl={p:position(S,glint),tug:shimmer*smooth(.17,.55,v)*w,slide:b.slide,sign};
     }
     function enter(a){a.state.side=a.index===1?1:-1}
     function tap(a,z){

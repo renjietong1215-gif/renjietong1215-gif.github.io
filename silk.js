@@ -132,25 +132,29 @@
 
     function pose(a){
       const {t,state:b}=a,q=elapsed(a,'gust'),air=S.landscape.wind;
-      const pull=smooth(1.97,3.47,t),v=max(0,t-3.47),j=max(0,q);
+      const free=b.guest==null?0:t-b.guest;
+      const yieldHand=b.yieldHand=smooth(.01,.34,free);
+      const pull=smooth(1.97,3.47,t),v=max(0,t-3.47),j=max(0,q-(b.guest===b.gust?.115:0));
       const swing=pull*exp(-v*.58)*cos(v*5.18);
       const gust=exp(-j*.77)*sin(j*5.04);
       const soft=sin(t*1.74)*(.014+air*.036)+sin(.87*t)*.019;
       // Drive the clapper with a finger, then let it coast freely. Integrate
       // in short substeps to keep the spring stable on a slow phone.
+      // Give the finger time to release before a visitor takes over.
+      const engage=b.guest==null?1:smooth(.115,.29,free);
       const driven=b.drive!=null;
       let remaining=a.dt;
       b.drag??=0;b.speed??=0;
       while(remaining>0){
         const dt=min(.012,remaining);remaining-=dt;
-        b.speed+=dt*((driven?227:31)*((b.drive||0)-b.drag)-(driven?26:1.41)*b.speed);
+        b.speed+=dt*((driven?227:31)*((b.drive||0)*engage-b.drag)-(driven?26:1.41)*b.speed);
         b.drag=S.clamp(b.drag+dt*b.speed,-.43,.43);
       }
       b.angle=S.clamp(soft-.297*swing+.242*gust+b.drag,-.438,.325);
       b.paper=.64*b.drag+.11*sin(2.74*t)-.264*swing+sin(v*5.94)*exp(-v*.79)*.132+.36*gust;
       b.ring=max(min(.93,.35*abs(b.speed)),win(t,3.4,3.72,4.16,8.63),win(q,0,.29,.63,3.23));
       b.hit=min(v,j);
-      b.touch=win(t,.52,1.87,3.52,4.63);
+      b.touch=win(t,.52,1.87,3.25,4.43)*(1-yieldHand);
       b.lower=smooth(4.09,6.42,t);
       const listen=win(t,3.66,4.32,5.8,6.71);
       const listenAgain=win(q,.16,.45,.94,1.63);
@@ -169,21 +173,29 @@
       rotate(glass,0,.21*sin(.9*t),.12*b.angle);
       rotate(hinge,.029*sin(2.3*t),.06*cos(1.75*t),b.angle);
       rotate(tag,.082*cos(3.74*t),.27*sin(2.08*t)+.06,b.paper);
-      const contact=local(tag,25,169,-8);
-      // Aim at the resting position of the tag, not at the off-screen
-      // position of the arriving bell. Its swing remains in the target.
-      contact[0]-=921*(1-w);
-      const exit=smooth(3.47,4.64,t);
-      if(t<3.5||!b.lastContact)b.lastContact=contact;
-      // Bring the elbow back toward the ribs on release, even when
-      // the visitor has pulled the chime all the way to either side.
-      const up=win(t,.32,1.88,3.54,6.37)*smooth(.13,.81,w);
-      const hand=mix3([886,1355,572],b.lastContact,up);
-      hand[0]+=104*sin(PI*up)+exit*18*up+113*(1-up);
-      hand[2]-=51*sin(PI*up);
-      if(b.lower<.998)h.right.place({pose:'easeOut',to:'point',at:hand,
-        frame:[[.48-.67*up-.11*b.touch,-.34-.59*up,.775-.39*up],[.62,.225,-.963]],
-        scale:1,curl:.95*b.touch+.05,touch:true,pole:[965+151*up,1315,166],freedom:1});
+      // Slide the pad towards the low corner. Initiate the follow-through
+      // before the clapper reaches the turning point of its swing.
+      const edge=181+21*smooth(2.04,3.28,t);
+      const contact=local(tag,43.5,edge,8*sin((edge+19)*PI*1.4/231)-3);
+      contact[0]-=921*(1-w)*(1-smooth(.78,.97,w));
+      const exit=b.guest==null?0:smooth(.22,1.77,t-b.guest);
+      const up=win(t,.43,1.89,3.55,6.05)*smooth(.13,.858,w)*(1-exit);
+      const release=max(b.yieldHand,smooth(3.19,3.68,t));
+      if(t<3.32&&(b.guest==null||t-b.guest<.07)||!b.lastContact)b.lastContact=contact;
+      const recover=max(exit,smooth(3.54,4.86,t));
+      const target=mix3(b.lastContact,[1124,773,555],recover);
+      const hand=mix3([1002,1422,639],target,up);
+      hand[0]+=(47+37*release)*sin(PI*up)+(b.guest==null?-39:24)*release*(1-recover);
+      hand[1]+=up*(85*release+17*sin(PI*recover));
+      hand[2]+=43*sin(PI*up)+up*release*(92-79*recover);
+      const brush=win(t,1.41,1.88,3.19,3.39)*smooth(.97,1,w)*(1-smooth(.014,.116,t-(b.guest??t)));
+      const lift=smooth(1.78,3.3,t)*(1-recover);
+      const drop=1-up;
+      if(b.lower<.998&&exit<.998)h.right.place({pose:'ease',to:'dew',at:hand,
+        frame:[[-.47-.16*lift+.41*drop,-.77+.39*drop,.553+.26*drop+.11*release],
+          [.83-.14*lift,-.16,.67+.13*lift-.28*release]],
+        scale:1,curl:.097+.31*b.touch+.05*lift,touch:true,edgePad:{obj:tag,weight:brush},
+        pole:[1172-97*lift-132*drop,1233,230],freedom:1-.86*brush});
       else h.right.hide();
       glow.material.opacity=b.ring*(.36+.35*cos(t*11));
       const point=local(tag,0,101,8);
@@ -196,7 +208,10 @@
     }
     function tap(a,z){
       if(z!=='bell'&&z!=='paperTag')return false;
-      if(pulse(a,'gust',.88,4.17))note(a,'bell');
+      if(pulse(a,'gust',.88,4.17)){
+        if(a.t<3.51)a.state.guest??=a.t;
+        note(a,'bell');
+      }
       return true;
     }
     function grab(a,z){
@@ -204,6 +219,7 @@
       const b=a.state,from=b.drag||0;
       return (x,y,end)=>{
         if(end){b.drive=null;return}
+        if(a.t<3.51)b.guest??=a.t;
         b.drive=.384*Math.tanh((from+x/506)/.384);
       };
     }
@@ -251,8 +267,12 @@
       const open=b.open,air=b.wind;
       const wave=sin(6.1*v-2.68*b.t)*(.11+.79*air);
       const lower=sin(5.53*v-2.12*b.t)*(.23+.46*air);
-      const x=331+68*s*s+39*sin(PI*v)-158*open*(.65+.35*knot)+wave*19+max(0,s)*lower*57;
-      const width=632-227*knot-90*open;
+      const upper=331+68*s*s+39*sin(PI*v)-158*open*(.65+.35*knot)+wave*19;
+      // The trailing hem falls to the window side of the elbow. Its
+      // slack remains in the folds as she brings her arm back in.
+      const hem=smooth(.008,.524,s);
+      const x=mix(upper,168+11*s*s-97*open+wave*16+lower*31,hem);
+      const width=632-227*knot-90*open-147*hem;
       const p=u*PI*10.6+.56*wave+.65*cos(5*v)+s*s*1.5+.49*sin(17*u+6*v-2.1*b.t)*air;
       const r=cos(p)+.2*sin(2*p)+.13*cos(2.7*p);
       const z=429+(33-22*knot)*r+32*wave+(1-u)*74*s-232*smooth(.001,.68,s);
@@ -268,6 +288,14 @@
     const setting=S.ring(clasp,'Ornate clasp',1,-4,2,28.45,3.66,S.gold);setting.rotation.x=.04;
     for(let i=0;i<7;i++)S.ball(clasp,'Daisy',1+16.2*sin(i*2*PI/7),-4+16.2*cos(i*2*PI/7),8,8.35,9.09,6.25,S.ivory);
     S.ball(clasp,'Seed pearl',1,-4,12,10,10,8,S.gold);
+    // The rosette keeps the braid and tassel together. Its separate
+    // silk loop stands proud of the voile by the depth of a hand.
+    const handle=joint(clasp,'Keeper bail');
+    const braid=[[13,-11,3],[54,-57,4],[101,-69,28],[123,-53,65],
+      [128,-23,80],[127,12,81],[111,44,62],[87,57,31],[62,52,11],[39,31,2],[13,7,3]];
+    S.pipe(handle,'Bound silk loop',braid,7.15,loop,86,12);
+    S.pipe(handle,'Edge of loop',braid.map(([x,y,z])=>[x,y,z+5.7]),1.97,S.gold,86,7);
+    S.ball(handle,'Loop bead',111,-65,41,9,9,9,S.pearl);
     function enter(a){a.state.open=0;a.state.v=0}
     function pose(a){
       const {t,state:b}=a,q=elapsed(a,'tie'),play=win(q,0,.59,2.31,3.89);
@@ -277,7 +305,12 @@
       const normal=natural+(1-natural)*play-.22*natural*play;
       const fade=1-smooth(.66,2.03,elapsed(a,'released'));
       const target=b.target??mix(normal,b.lastOpen||0,fade);
-      b.open+=(target-b.open)*(1-exp(-a.dt*17.4));
+      // A critically damped pull stops a fast reversal of the pointer
+      // from teleporting the fingers from one side of the window to the other.
+      const k=b.target==null?15:11.5,diff=b.open-target,rate=b.v+k*diff;
+      const decay=exp(-k*a.dt);
+      b.open=target+(diff+rate*a.dt)*decay;
+      b.v=(b.v-rate*k*a.dt)*decay;
       b.wind=.24*S.landscape.wind+.74*b.open+.32*play;
       b.tug=win(t,1.61,2.12,8.6,10.64);
       b.back=smooth(10,11.73,t);
@@ -306,23 +339,34 @@
       attr.position.needsUpdate=true;attr.color.needsUpdate=true;weft.opacity=w*.97;
       const [x,y,z]=fabricPoint(b,1,771/1510);
       set(clasp,x-12,y,z+35);
-      set(tassel,-8,10,0);
+      set(tassel,-14,19,2);
       tassel.rotation.z=.24*b.wind*sin(t*2.71)+.33*b.twitch+.38*sin(8.53*b.open)*(1-b.open);
-      // Reach around the embroidered edge with her right palm outward.
-      // An open thumb travels in front of the braid, four pads behind it.
-      const p=local(clasp,8,-14,13);
-      const reach=win(t,.46,1.96,9.35,11.64),wrap=win(t,1.48,2.36,8.68,9.7);
-      const arm=reach*smooth(.09,.75,w),unfold=1-arm;
-      const hand=mix3([359,1452,581],p,arm);
-      hand[0]+=37*sin(PI*arm)-41*unfold;
-      hand[1]-=24*sin(PI*arm);
-      hand[2]-=36*sin(PI*arm)+9*wrap+5*(1-wrap);
-      if(t<11.76)h.left.place({pose:'float',to:'gather',curl:.14+.86*wrap,
-        at:hand,anchor:[4,-40,-45],scale:1,pole:[312+57*b.open+47*unfold,1290,195],
-        frame:[[-.16-.215*b.open-.32*unfold,-.96+.58*unfold,.32+.404*unfold],[-.58,.11,-.86-.19*unfold]],
-        freedom:1,stroke:[.033*wrap,.04*wrap,0,.026*b.twitch]});
+      // The thumb passes behind the bail, then the index takes up
+      // tension against its inner wall. Unthread in the opposite order.
+      const angle=.18+.285*b.open+.017*sin(t*2.7)*b.wind;
+      handle.rotation.y=angle;
+      set(handle,13-13*cos(angle)-3*sin(angle),0,3+13*sin(angle)-3*cos(angle));
+      const p=local(handle,118,0,78);
+      const reach=win(t,.38,1.71,9.58,11.64)*smooth(.14,.936,w);
+      const free=1-reach;
+      const release=1-win(t,1.44,2.17,8.97,9.87)*smooth(.91,1,w);
+      const arc=smooth(.08,1,release),extend=smooth(.03,.63,release);
+      const thumb=smooth(0,.50,release)*(1-smooth(.02,.24,free));
+      const ease=smooth(.03,.45,free);
+      const to=local(handle,84.281-12*arc,45.651+13*arc,109.515+58*smooth(.15,1,release));
+      // Compensate for the incoming edge while the wrist is still below it.
+      to[0]+=939*(1-w);
+      const hand=mix3([296,1396,548],to,reach);
+      hand[0]+=67*sin(PI*reach);
+      hand[2]+=33*sin(PI*reach);
+      const stroke=[.06048-.258*extend,.333-.449*extend,-.09-.195*extend,-.162-.166*extend];
+      if(t<11.76)h.left.place({pose:'gather',to:'ease',curl:.87*ease,basis:handle,at:hand,scale:1,
+        frame:[[.013-.173*ease,-.85839+.45*ease,.51284+.36*ease],[-.95246+.21*ease,.1455,.26768+.42*ease]],
+        stroke:stroke.map(v=>v*(1-ease)),
+        thumbRoll:[.05199-.176*thumb,-.06723+.195*thumb,-.08417-.016*thumb].map(v=>v*(1-ease)),
+        pole:[506-116*b.open-158*free,1260,234],freedom:ease});
       else h.left.hide();
-      mark('curtain',clasp,0,9,2,112,147);
+      mark('curtain',clasp,50,7,35,142,136);
       mark('voile',bank,x-102,y-281,z,165,277);
       S.response.curtain={p:position(S,p),dark:night,wet:['rain','mist'].includes(S.landscape.type),
         opening:w*b.open,shade:w*(1-b.open),wind:w*b.wind};

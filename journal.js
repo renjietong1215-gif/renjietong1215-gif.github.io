@@ -41,16 +41,17 @@
       let bottom=lines(names,y+11,26,36,644,'italic SIZE Georgia','#6b5251',3);
       const venue=p.journal?p.journal+'   '+p.volume+', '+p.pages:p.accepted||'arXiv';
       print(venue,bottom+16,'bold 26px Georgia',tint);
-      lineAt(961,2);
-      print(p.doi?'doi.org/'+p.doi:'arXiv '+p.arxiv,1008,'24px Georgia','#60484a');
-      print(String(index+1).padStart(2,'0'),1009,'italic 32px Georgia',tint,'right',w-52);
+      // The two lower corners and margins are held between the pads.
+      c.fillStyle=line;c.fillRect(178,889,404,2);
+      c.font='22px Georgia';c.textAlign='center';c.fillStyle='#60484a';
+      c.fillText(p.doi?'doi.org/'+p.doi:'arXiv '+p.arxiv,w/2,938,398);
     });
     const image=new Image(),c=page.image.getContext('2d');
     const art=(source)=>{
-      const top=652;
-      if(source)c.drawImage(source,54,top,652,286);
+      const top=649;
+      if(source)c.drawImage(source,157,top,446,196);
       else {
-        c.save();c.translate(385,top+136);
+        c.save();c.translate(380,top+98);c.scale(.72,.72);
         c.lineWidth=2.9;
         for(let j=-7;j<=7;j++){
           c.beginPath();c.strokeStyle=j>0?'#b6684c':'#56689d';
@@ -361,7 +362,7 @@
         m.at=null;
         if(m.queued!=null){const back=m.queued;m.queued=null;turn(a,back)}
       }
-      m.flip=f;m.reach=windowed(dt,0,.45,1.32,2.01);
+      m.flip=f;m.reach=windowed(dt,0,.45,1.202,1.82);
       m.lift=windowed(dt,.12,.82,.99,1.79);
       const phase=max(0,t-m.since)*[1,.919,1.12,.955,1.02,.958][a.index];
       const across=smooth(2.16,2.71,phase),direction=m.back?-1:1;
@@ -420,16 +421,19 @@
         const out=sin(k*PI);
         // Release around the cut edge in the book's own coordinates.
         // The supporting thumb slides out from behind the boards first.
-        const raised=local(volume,side*(side<0?74:94)*out,
-          side<0?72*out:95*out+71*windowed(leave,0,.235,.266,.69),
-          (side<0?39*(1-k):-24+32*smooth(.23,.59,k))*out);
+        const raised=local(volume,side*(side<0?56:73)*out,
+          side<0?40*out:60*out+45*windowed(leave,0,.235,.266,.69),
+          (side<0?1+39*(1-k):-21+32*smooth(.23,.59,k))*out);
+        // Lead with the index. The other digits stay loose while the
+        // thumb travels around the corner, then join the closing grip.
+        const shape=k*(1-(side<0?.327:.293)*out);
         const origin=local(volume);
         // Lift the receiving thumb clear before the sheet arrives. Its
         // pad settles only after both corners have passed the gutter.
         const since=m.at==null?-1:t-m.at;
         const space=side===dir?windowed(since,.37,.94,1.45,1.98):0;
         const thumbRoll=space?(side<0?[0,.04*space,.422*space]:[-.18*space,.57*space,-.38*space]):null;
-        guide.place({at:anchor,basis:volume,rot,scale:.957,pose:grip,to:'turn',curl:k,
+        guide.place({at:anchor,basis:volume,rot,scale:.957,pose:grip,to:'turn',curl:shape,
           pole:[side<0?243+77*k:1033-87*k,1262,162+142*k],freedom:.55*held,thumbRoll,
           pinch:leave?{at:contact,weight:k,offset:raised.map((x,j)=>x-origin[j])}:null});
       };
@@ -497,13 +501,19 @@
     }
     function place(a,mark){
       const {t,state:{give:g,adjust}}=a;
-      const rx=.066*(1-g)-.105*g,ry=.19-.074*g,rz=-.14+.29*g+.009*sin(t*1.05)-.052*adjust;
-      set(folio,542+90*g+13*adjust,1041-188*g+2.5*cos(t*1.43)-11*adjust,565+248*g+12*adjust);
+      const rx=.046*(1-g)-.085*g,ry=.118-.026*g,rz=-.072+.16*g+.009*sin(t*1.05)-.052*adjust;
+      set(folio,589+43*g+13*adjust,992-173*g+2.5*cos(t*1.43)-11*adjust,567+239*g+12*adjust);
       rotate(folio,rx,ry,rz);
-      hands.left.place({at:local(folio,-172.71,155,11.96),scale:.962,pose:'page',basis:folio,frame:[[.61585,-.10762,.78048],[-.74441,.24497,.62116]],
-        pole:[217+43*g,1250,218],freedom:1-smooth(.68,1,a.w)});
-      hands.right.place({at:local(folio,151,229.84,16.17),scale:.962,pose:'ledge',basis:folio,frame:[[-.7257,-.17297,.66591],[.56253,.4081,.71904]],
-        pole:[973+85*g,1249,187],freedom:1-smooth(.68,1,a.w)});
+      // Register each hand to the stack, not to the viewer. The thumbs
+      // hold the back leaf while the long fingers stay on the margins.
+      hands.left.place({pose:'page',basis:folio,at:local(folio,-188.59,157.648,19.321),scale:.962,
+        frame:[[.57487,-.21723,.78888],[-.79054,.10129,.60398]],
+        stroke:[.05348,.14085,.16267,-.0348],thumbRoll:[-.03686,-.0171,-.04894],
+        pole:[235+134*g*a.w,1250,218]});
+      hands.right.place({pose:'ledge',basis:folio,at:local(folio,180.054,214.122,28.253),scale:.962,
+        frame:[[-.82484,-.03343,.56437],[.52644,.31854,.78828]],
+        stroke:[.06927,.05874,.02891,-.06586],thumbRoll:[-.01656,-.03353,-.06175],
+        pole:[946+187*g*a.w,1249,187]});
       mark('take',folio,0,0,12,214,262);
     }
     function tap(a,z){

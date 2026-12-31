@@ -21,11 +21,12 @@
       c.fillStyle=glow;c.fillRect(0,0,w,H);
     });
     const side=name==='Open notes';
-    surface(slope,'Rosewood writing desk',4,4,(u,v)=>[side?u*1450-490:(u-.5)*3000,0,(v-.5)*(side?1240:554)],flat(0xffffff,{map:grain,side:S.T.DoubleSide}));
+    const veneer=flat(0xffffff,{map:grain,side:S.T.DoubleSide});
+    surface(slope,'Rosewood writing desk',4,4,(u,v)=>[side?u*1970-584:(u-.5)*3000,0,(v-.5)*(side?3036:554)],side?S.receiver(veneer,true):veneer);
     if(side){
       // The rosewood veneer is the contact surface. Sink the frame
       // beneath it so orbiting the camera never shows coplanar faces.
-      S.roundBox(slope,'Desk apron',227,46.2,0,1434,90,1240,9,S.walnut);
+      S.roundBox(slope,'Desk apron',401,46.2,0,1950,90,3036,9,S.walnut);
       const blue=tex(868,1040,(q,W,H)=>{
         const glow=q.createRadialGradient(712,182,61,501,586,749);
         glow.addColorStop(0,'#515772');glow.addColorStop(.55,'#303852');glow.addColorStop(1,'#21263d');
@@ -115,8 +116,7 @@
     for(const y of [-38,-42,-89,-95,-229,-234,-259])ring(pen,'Gold band',0,y,0,y> -50?9.3:10.86,1.4,gold);
     pipe(pen,'Clip',[[0,-265,7],[0,-251,15],[0,-185,14],[0,-175,11]],2.5,gold,20,6);
     ball(pen,'Tip',0,-268,0,8,6,8,pearl);
-    // Reader at the left-hand edge of the shot, writing along her own
-    // horizontal. The graph and the new line are inked in page coordinates.
+    // A right-handed writer. The nib, lettering and thumb all use page coordinates.
     const signature=[
       [2.67,3.22,[[685,299],[675,336],[657,374],[699,370],[685,299]]],
       [3.47,4.09,[[715,369],[720,340],[733,321],[747,327],[742,347],[730,351],[719,349],[713,381]]],
@@ -155,54 +155,58 @@
       b.aim=mix3(xy(signature.at(-1),1),[1007,490],pause);b.raise=56*pause;
     }
     function enter(a){
-      a.state.clues=[];a.state.stamp='';a.state.facing='desk';
-      S.views.loadAtlas();
+      a.state.clues=[];a.state.stamp='';
     }
     function pose(a){
       const {state:b,t}=a,q=elapsed(a,'dot');
       follow(b,t);
       b.think=win(t,7.74,8.41,8.88,9.62)+win(t,13.98,14.88,15.73,16.88);
       b.line=smooth(8.37,9.86,t);
-      return {gazeX:.76,look:.84,down:.94,gazeY:.94,focus:.85,neck:.112,tilt:-.069,
+      const tracking=(b.aim[0]-750)/480;
+      return {gazeX:-.18-.45*tracking,look:-.225-.18*tracking,down:.99,gazeY:1.05,focus:.614,
+        neck:.115-.067*b.think,tilt:-.05+.021*b.line,spine:-.018,torso:-.036,narrow:.13,
         blink:max(blink(t,.72),blink(t,3.42),blink(t,7.82),blink(t,9.38),blink(t,13.77),blink(q,.22)),
-        smile:.11+.21*b.think,inhale:.71*b.think,lean:.08};
+        smile:.11+.21*b.think,inhale:.71*b.think,lean:.122-.032*b.think,sink:3-6*b.think};
     }
     function place(a,mark){
       const {w,state:b,t}=a;
       const slide=smooth(.13,.83,w);
-      if(!S.views.alt){top.visible=pen.visible=false;h.left.hide();h.right.hide();return}
-      top.visible=true;
-      // During the change of view the chair, table and model share one
-      // coordinate frame, so the far shoulder never swings across the book.
-      const yaw=S.views.alt.body-1.451;
-      const [cx,cy,cz]=local(S.views.chest);
-      const origin=[cx+532*cos(yaw)-67*sin(yaw),cy+558,cz-532*sin(yaw)-67*cos(yaw)];
-      const rest={origin,angle:.035,yaw,clearance:1,book};
-      set(top,...origin);rotate(top,rest.angle,yaw,0);
+      // The book stays between her elbows. Only the camera tilts to give
+      // a clearer view of the nib. The pages face her throughout.
+      const origin=[731,1231+469*(1-slide),809];
+      const rest={origin,angle:.016,yaw:-1.570796,clearance:1,book,ledge:top,free:false};
+      set(top,...origin);rotate(top,rest.angle,rest.yaw,0);
       const [u,v]=b.aim;
       const x=u*730/1152-365,z=v*452/736-226;
       const nib=local(book,x,paperHeight(x)-.7-b.raise,z);
-      const inkMotion=cos(t*4.2)*.02;
-      // Let the outer pad glide over the arched leaf as the nib moves
-      // from the gutter to the flatter portion beside the page edge.
-      const pitch=.166+.041*cos((x+17)*PI/365)-.00253*b.raise-.022*b.line;
+      // The nib and the ulnar side of the little finger describe a
+      // short chord on the bowed paper. Roll onto the knuckle before a
+      // short lift. During the line return the entire hand lifts clear.
+      const slope=Math.atan2(paperHeight(x)-paperHeight(x+60),60);
+      const short=min(b.raise,12)/12;
+      const sway=.017*cos(t*4.2)+.073*b.line;
+      const onLeaf=(u,v,d)=>{
+        const across=u*cos(sway)+d*sin(sway);
+        return [across*cos(slope)+v*sin(slope),v*cos(slope)-across*sin(slope),d*cos(sway)-u*sin(sway)];
+      };
       // The long axis of the fountain pen passes through the thumb-index
       // web. Its lower end rests between the first two fingertips.
       const a0=[66.89,-15.706,-98.987],a1=[16.126,-35.438,-64.085];
-      if(w>.16){
-        h.left.place({pose:'penGrip',at:nib,anchor:a0,scale:.95,basis:top,
-          frame:[[.92745,pitch,-.344+inkMotion+.17*b.line],
-            [.33785,-.758,.608+.001*b.raise]],
-          shoulderAt:S.views.shoulder(-1),rest:{...rest,orient:1}});
+      if(slide>.05){
+        h.left.place({pose:'penGrip',at:nib,anchor:a0,scale:.95,basis:book,
+          frame:[onLeaf(-.00748-.0062*short,.40607-.0832*short+.008*short*short,-.91381-.02976*short),
+            onLeaf(.93926+.02289*short,-.31072+.046*short+.0122*short*short,-.14576+.04329*short)],
+          pole:[190,1205,262],rest:{...rest,orient:1}});
         const axis=S.P(...h.left.pad(...a1)).sub(S.P(...nib)).normalize();
         pen.quaternion.setFromUnitVectors(S.P(0,-1,0),axis);
         set(pen,...nib);
-        const hold=local(book,-245+12*b.line+27*(1-slide),-40,83+8*b.think);
+        S.bearing(2,S.P(...nib),S.P(...local(pen,0,-268,0)),2.6,11);
+        const hold=local(book,-235+12*b.line,-40,-96+10*b.think);
         h.right.place({pose:'blotter',at:hold,basis:top,scale:.95,
-          frame:[[.89,.048,.436-.04*b.think],[.08,-1,.061]],
-          shoulderAt:S.views.shoulder(1),onPaper:true,rest:{...rest,orient:-1}});
-      }else{h.left.hide();h.right.hide()}
-      pen.visible=w>.16;
+          frame:[[.94958,.0706,.30548-.033*b.think],[.0619,-.99736,.038]],
+          onPaper:true,pole:[1110,1210,179],rest:{...rest,orient:-1}});
+      }else{h.left.hide();h.right.hide();const away=S.P(-3000,-3000,-3000);for(let i=0;i<3;i++)S.bearing(i,away,away,1,1)}
+      pen.visible=slide>.05;
       const key=b.progress.map(f=>Math.round(f*820)).join('.')+'-'+b.clues.length;
       if(key!==b.stamp){
         draw.drawImage(base.image,0,0);
@@ -227,13 +231,13 @@
       }
       return true;
     }
-    return {pose,place,enter,tap,get ready(){return S.views.ready}};
+    return {pose,place,enter,tap};
   });
   register('orrery',17.2,[.18,1.71,.57,1.07,1.85],(S,parent,h)=>{
     const {T,set,local,rotate,mat,flat,mesh,ball,ring,pipe,lathe,joint,tex,table,smooth,blink,windowed:win,clamp,gold,pearl}=S;
     const bench=desk(S,parent,'The window ledge');
     const base=joint(parent,'A small brass orrery');
-    const brass=mat(0xb7844b,.34,.38),lapis=mat(0x21304f,.28,.22),inlay=mat(0x61779b,.32,.16);
+    const brass=mat(0xb7844b,.34,.38),lapis=mat(0x21304f,.28,.22);
     lathe(base,'Lapis and bronze base',[[0,0],[195,0],[213,-8],[216,-18],[198,-31],[194,-52],[174,-61],[151,-67],[146,-80],[0,-80]],lapis);
     for(const [y,r,d]of [[-18,216,5],[-31,197,3],[-41,195,1.8],[-55,185,4],[-68,149,3],[-78,148,4]])
       ring(base,'Moulded trim',0,y,0,r,d,gold);
@@ -308,11 +312,32 @@
       }
       planets.push({track,path,height,planet,size,speed,offset});
     }
-    const crank=joint(base,'Winding handle',272,-315,141);
-    pipe(base,'Neck of the crank',[[173,-46,0],[267,-108,0],[279,-281,4],[272,-315,141]],10.76,brass);
-    ball(crank,'Crank wheel',0,0,-4,29,29,13,lapis);
-    pipe(crank,'Lever',[[0,0,2],[27,0,1],[55,0,7],[55,0,62]],6,gold,12,8);
-    const knob=ball(crank,'Sapphire handle',55,0,73,19,19,27,inlay);
+    // Carry the drive out below the orbit, then bring it up on a
+    // separate standard. The lever and fingers clear the outermost ring
+    // even with the planet at the near end of the arm.
+    const bearing=joint(base,'Inclined bearing',454,-270,86);
+    bearing.rotation.x=-.659;
+    const crank=joint(bearing,'Winding handle');
+    const goldLine=mat(0xffda94,.25,.56);
+    pipe(base,'Neck of the crank',[[165,-24,12],[275,-26,12],[385,-39,12],[441,-76,12],
+      [454,-136,12],[454,-192,12],[454,-226,29],[454,-267,82]],10.4,brass,74,12);
+    const standard=joint(base,'Winding post',454,0,12);
+    lathe(standard,'Foot',[[0,0],[56,0],[59,-4],[56,-11],[37,-15],[28,-23],[21,-36],[16,-58],[14,-95],[13,-173],[22,-182],[15,-195],[11,-221],[2,-221]],brass);
+    for(const [y,r,b] of [[-9,55,2.1],[-20,31,1.8],[-47,19,1.6],[-182,21,2.1],[-195,16,1.4]])ring(standard,'Turned gold',0,y,0,r,b,goldLine);
+    const shaft=joint(crank,'Axle',0,0,-11);shaft.rotation.x=PI/2;
+    lathe(shaft,'Engraved drum',[[.1,34],[24,34],[31,26],[32,9],[36,5],[37,-1],[36,-6],[32,-9],[.1,-10]],brass);
+    for(const r of [29,36])ring(shaft,'Bezel',0,-7,0,r,1.9,goldLine);
+    ball(crank,'Crank wheel',0,0,-1,28,28,9,lapis);
+    for(let j=0;j<12;j++){
+      const a=j*PI/6;
+      ball(crank,'Clockwork stud',24*cos(a),24*sin(a),4,1.9,1.9,1.15,j%3?goldLine:pearl);
+    }
+    pipe(crank,'Lever',[[0,0,6],[29,0,7],[50,0,13],[55,0,30],[55,0,69]],4.72,goldLine,28,10);
+    ball(crank,'Centre pivot',0,0,9,9,9,5,brass);
+    ball(crank,'Axle screw',0,0,12,6,6,3,goldLine);
+    ball(crank,'Socket',55,0,57,7.2,7.2,6.7,brass);
+    const enamel=mat(0x447188,.28,.22,{emissive:0x123251,emissiveIntensity:.36});
+    const knob=ball(crank,'Sapphire handle',55,0,82,22,22,22,enamel);
 
     function enter(a){Object.assign(a.state,{extra:0,turn:0,rate:0})}
     function pose(a){
@@ -340,15 +365,19 @@
       const {w,t,state:b}=a,q=elapsed(a,'spin');
       const rest={origin:[639,1154+698*(1-w),706],angle:.125};
       set(bench,...rest.origin);rotate(bench,rest.angle,0,0);
-      set(base,...local(bench,-68,0,-33));rotate(base,.158,-.05,0);
+      set(base,...local(bench,-217,0,-33));rotate(base,.158,-.05,0);
       rotate(crank,0,0,b.crank);
       rotate(tumbler,0,b.theta,0);
       orb.emissiveIntensity=.64+1.12*b.light+.19*cos(t*3.23);
       core.material.opacity=.24+.53*b.light;
       const tip=local(knob);
-      h.right.place({at:tip,pose:'dial',anchor:[3,-32,-48],scale:1,
-        frame:[[-.61,-.29+.2*sin(b.crank),.76],[.76,-.39+.16*cos(b.crank),.64]],
-        pole:[1214,998,408],freedom:1,rest:{...rest,free:true}});
+      // Three-point hold on the enamel ball. The axis is a loose
+      // bearing, so the hand follows its centre without pronating on
+      // every revolution. The forearm takes most of the circular travel.
+      const ca=cos(b.crank),sa=sin(b.crank);
+      h.right.place({at:tip,pose:'dial',anchor:[-3.76,-29.21,-55.73],scale:1,
+        frame:[[-.73-.04*sa,-.112+.13*sa,.691+.046*ca],[.66,-.237+.09*ca,.831]],
+        pole:[1268+17*ca,1032-26*sa,426],freedom:1,rest:{...rest,free:true,ledge:bench}});
       mark('crank',table,...tip,106,104);
       for(const {track,path,height,planet,size,speed,offset}of planets){
         track.rotation.y=offset+speed*b.theta;

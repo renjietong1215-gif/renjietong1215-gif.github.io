@@ -73,16 +73,13 @@ window.makeMoments=options=>{
       active:'',over:0,state:{},emit:(type,extra)=>listener(type,{id,...extra})};
     cur.inflection=Math.sin(now*1.927);
     cur.view.enter?.(cur);
-    // Keep a pending desk or window out of the frontal scene until
-    // its alternate shoulder rig can place both hands and props.
-    if(cur.state.facing)parent.visible=false;
     listener('start',{id,index,user});
   }
   function finish(){
     if(!cur)return;
     const {id,index}=cur;
     cur.view.leave?.(cur);
-    cur.parent.visible=false;hands.hide();views.reset();cur=null;shade.visible=false;
+    cur.parent.visible=false;hands.hide();cur=null;shade.visible=false;
     listener('end',{id,index});
     if(follow){const q=follow;follow=null;open(...q)}
   }
@@ -102,10 +99,6 @@ window.makeMoments=options=>{
     previous=now;now=t;
     S.response={};
     if(!cur)return views.plan(null,s,{});
-    if(cur.state.facing&&cur.end===null){
-      if(views.failed){finish();return views.plan(null,s,{})}
-      if(views.pending){cur.start=now;cur.t=0;return views.plan(null,s,{})}
-    }
     if(now<previous)cur.start+=now-previous;
     cur.t=now-cur.start;
     if(cur.t>=cur.length||(cur.end!==null&&now-cur.end>=.46)){
@@ -144,17 +137,18 @@ window.makeMoments=options=>{
     targets.push({name,u,v,rx:rx*.002*S.camera.zoom/(S.camera.right-S.camera.left),ry:ry*.002*S.camera.zoom/(S.camera.top-S.camera.bottom)});
   }
   function place(t,act){
-    targets.length=0;reproject();views.pose();
-    if(cur&&(!cur.state.facing||(!views.pending&&!views.failed))){
+    targets.length=0;reproject();
+    if(cur){
       cur.view.place(cur,mark);
-      if(views.alt)views.alt.hands=[hands.left.mount,hands.right.mount].filter(o=>o.visible);
       const [sx,sy,sw,sh]=shadows[cur.id];
       shade.scale.set(sw,sh,1);shade.visible=sw>0&&cur.w>.02;
       shade.material.opacity=cur.w*(cur.id==='sip'?.76:.87);
-      S.set(shade,sx+cur.parent.position.x,sy-cur.parent.position.y,342);
-      if(cur.w<.43||cur.state.facing&&views.chosen<0)targets.length=0;
+      if(cur.state.shadowOffset){
+        const [x,y,z]=cur.state.shadowOffset;
+        S.set(shade,sx+x,sy+y,z);
+      }else S.set(shade,sx+cur.parent.position.x,sy-cur.parent.position.y,342);
+      if(cur.w<.43)targets.length=0;
     }
-    if(views.mark(mark)){lastTick=t;return}
     const look=window.SakuraWardrobe?.library?.[readOutfit()];
     const pin=look?.pin||[810,207],gem=look?.gem||[742,754];
     mark('pin',head,...pin,skull(...pin),89,74);

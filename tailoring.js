@@ -195,10 +195,9 @@ window.SakuraTailoring=(()=>{
     return p[0]*gaussian((y-p[1])/p[2])+p[3]*gaussian((abs(x-690)-292)/119)*gaussian((y-p[4])/p[5]);
   }
   // Sweep a rounded cross-section along each rail pair. Back vertices turn
-  // under the seam and terminate inside the lining. UVs stay registered at
-  // the attachment edge, so a moving elbow carries all layers together.
+  // under the seam and terminate inside the lining. The armhole is fixed.
   function fit({id,clothes,ornaments,sections,torso,surface,fabric,coatZ,paintMat,skull,details}){
-    const pat=patterns[id], [top,hem,innerL,innerR,loft,count,drape]=pat.arms;
+    const pat=patterns[id];
     // Record the most forward point of each finished piece on a 2-unit
     // dress form. Work in relief relative to the body's elliptic sections
     // so that a coarse sample close to an edge cannot flatten the shoulder.
@@ -259,21 +258,8 @@ window.SakuraTailoring=(()=>{
       obj.userData={part:name,look:id};
       settle(obj);
     }
-    for(const side of [-1,1]){
-      const [a,b,c,h]=pat.sleeves[+(side===1)];
-      const endAt=hem-.1;
-      piece(side<0?'Inset sleeve L':'Inset sleeve R',44,50,t=>{
-        const y=top+(endAt-top)*t;
-        const [,l,r]=sections(torso,y);
-        const belly=sin(t*PI),mid=t<.64?a+(b-a)*(t/.64):b+(c-b)*((t-.64)/.36);
-        const inner=side<0?min(innerL+belly*10,mid+h*1.12):max(innerR-belly*7,mid-h*1.05);
-        const outer=side<0?l+5:r-5;
-        const width=min(1,.28+2.85*t)*(1-(1-belly)*.12);
-        const A=outer+(inner-outer)*(1-width)*.54,B=inner+(outer-inner)*(1-width)*.46;
-        return side<0?[A,y,B,y]:[B,y,A,y];
-      },loft,count,drape+side*.48);
-    }
     for(const [name,height,...pairs] of pat.trim){
+      if(/cuff|lace tier|bell sleeve|fluted silk|tulle hem|shoulder cable/i.test(name))continue;
       // Interpolate each end independently. Straight runs meet at the
       // authored corners of lapels instead of smoothing the notch away.
       const rails=t=>{
@@ -291,6 +277,8 @@ window.SakuraTailoring=(()=>{
     }
     const dressedZ=(x,y)=>coatZ(x,y)+support(x,y);
     for(const [x,y,r] of pat.findings||[]){
+      const [,l,h]=sections(torso,y);
+      if(x-r<l||x+r>h)continue;
       dome(clothes,id+' / Embroidery '+x,x,y,r,r*.98,min(9,r*.52),dressedZ,2);
     }
     const [px,py]=details.pin;

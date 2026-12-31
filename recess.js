@@ -235,7 +235,7 @@ window.gameScene=(S,parent,hands)=>{
     const blend=(a,b,v)=>a.map((p,i)=>mix(p,b[i],v));
     const pad=(i)=>{
       const s=i?1:-1,b=beat(i);
-      const grip=local(base,s*((i?173.15:179.55)+.5*b+(i?0:18*settle)),94.79+1.1*b,54.8+.36*b);
+      const grip=local(base,s*((i?173.15:179.55)+.5*b+(i?0:18*settle)),94.79+1.1*b,54.8+.36*b+(i?0:fold*(2.24+1.81*station)));
       const gripAngle=new T.Quaternion().setFromEuler(new T.Euler(-.346-.08*settle,(.154-.073*station)*s,-((i?.878:.985)+.105*station)*s,'ZYX'));
       const combined=new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,roll,'ZYX'))
         .multiply(base.quaternion).multiply(gripAngle);
@@ -248,7 +248,8 @@ window.gameScene=(S,parent,hands)=>{
       if(!i||!release){
         hand.place({pose:'pad',to:i?'resting':'edgeGrip',curl:i?0:smooth(.18,.69,e),
           at:grip,scale:.948,press:b,rot,
-          pole:[i?1062:232,1286,i?228:205],freedom:1-a.w*(1-.54*station)});
+          pole:i?[1062,1286,228]:[344-28*settle,1286-17*settle,158+12*settle],
+          freedom:1-a.w*(1-.54*station)});
         continue;
       }
       const reach=release;
@@ -256,25 +257,27 @@ window.gameScene=(S,parent,hands)=>{
       // As the right edge tips down the pads roll over the case. After
       // release the hand collects the notebook from just below the desk.
       const tip=local(lid,119+13*fold,-109+8*fold,40);
-      const slide=local(cover,115,-6,-26);
+      const slide=local(cover,92,9,-26);
       const arc=sin(PI*reach),sweep=sin(PI*lay);
       const point=blend(tip,slide,lay);
-      point[0]+=16*sweep;
-      point[1]-=16*sweep;
+      point[0]+=87*sweep;
+      point[1]-=57*sweep;point[2]+=38*sweep;
       const press=blend([.215,.233,-.57],[-1.123,.836,.29],fold);
       // Keep the palm almost parallel to the actual notebook, including
       // during the last few degrees of tilt before it comes to rest.
       const surfaceFrame=new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,roll,'ZYX'))
         .multiply(base.quaternion).multiply(cover.quaternion)
-        .multiply(new T.Quaternion().setFromEuler(new T.Euler(PI+.056,.068,-.481,'ZYX')));
+        .multiply(new T.Quaternion().setFromEuler(new T.Euler(PI+.109,.156,-.445,'ZYX')));
       const surfaceRoll=new T.Euler().setFromQuaternion(surfaceFrame,'ZYX');
       const rest=blend(press,[surfaceRoll.x,surfaceRoll.y,surfaceRoll.z],lay);
       const wrist=blend(rot,rest,reach);
       hand.place({pose:'pad',to:'resting',curl:reach,at:grip,scale:.948,press:b,rot:wrist,
-        pole:[1062+74*arc-86*lay,1286-38*fold,228+44*fold],freedom:1-a.w*((1-reach)*(1-.54*station)+.475*reach),
-        pinch:{at:point,weight:reach,offset:[61*arc,-9*arc,63*arc]},
-        plane:{obj:lay<.5?lid:cover,dir:lay<.5?1:-1,z:lay<.5?30.5:17.5,
-          weight:reach*(1-windowed(lay,.013,.411,.67,.98))}});
+        pole:[1062+74*arc+282*lay,1286-38*fold-74*lay,228+44*fold+35*lay],freedom:1-a.w*((1-reach)*(1-.54*station)+.475*reach),
+        pinch:{at:point,weight:reach,offset:[87*arc,14*arc,68*arc]},
+        plane:{obj:lay<.5?lid:cover,dir:lay<.5?1:-1,z:lay<.5?30.5:18.04,
+          // Release the lid before crossing its rim. Acquire the journal
+          // progressively so the wrist never snaps to a distant plane.
+          weight:smooth(.31,.87,reach)*(1-windowed(lay,.029,.121,.50,.993))}});
     }
     if(!m.noticed&&e<0)mark('game',device,0,-45,27,238,148);
     if(g>.62)mark('decoy',cover,0,25,-18,246,108);

@@ -42,14 +42,20 @@ window.plushScene=(S,parent,hands)=>{
     const a=rows[n],b=rows[n+1],f=clamp((y-a[0])/(b[0]-a[0]));
     return a.map((v,j)=>mix(v,b[j],f));
   };
+  const blanket=[];
   function panel(part,name,rows,m,n,modify){
-    return surface(part,name,m,n,(u,v)=>{
+    const item=surface(part,name,m,n,(u,v)=>{
       const y=mix(rows[0][0],rows.at(-1)[0],v);
       const [,left,right,edge,crown]=sections(rows,y),s=sin(PI*(u-.5));
       const x=mix(left,right,.5+.5*s),z=mix(edge,crown,sqrt(max(0,1-s*s)));
       const [rise,U,V]=modify?.(x,y,s,z)||[z,x,y];
       return [x,y,rise,U/1254,V/1254];
     },pile);
+    if(name!=='Plume'&&name!=='Crescent'&&name!=='Satin ribbon'){
+      const attr=item.geometry.attributes.position;
+      blanket.push({item,attr,rest:attr.array.slice(),dirty:false});
+    }
+    return item;
   }
   const cheeks=[
     [0,288,920,2,16],[65,280,930,0,74],[148,268,927,3,148],[221,254,948,12,184],
@@ -62,7 +68,7 @@ window.plushScene=(S,parent,hands)=>{
     const ears=41*lens(abs(x-608)-215,y-113,68,87);
     return z+pad+nose+ears;
   }
-  const fluff=panel(face,'Forehead, muzzle and ears',cheeks,71,60,(x,y)=>[plushSurface(x,y),x,y]);
+  panel(face,'Forehead, muzzle and ears',cheeks,71,60,(x,y)=>[plushSurface(x,y),x,y]);
   // A softly rounded return inside each ear keeps its pile thick
   // when the kitten is tilted towards her cheek.
   for(const side of [-1,1]){
@@ -73,26 +79,46 @@ window.plushScene=(S,parent,hands)=>{
       return [x,y,z,x/1254,y/1254];
     },pile);
   }
-  const vertex=fluff.geometry.attributes.position,rest=vertex.array.slice();
-  // Every pad has its own contact patch in the kitten's moving head frame.
-  // Use the deepest compression at a vertex. Summing overlapping fingers
-  // would pinch the pile into a ridge when the two tips meet.
-  function pressFur(tips,weight){
-    for(const [j,tip] of tips.entries()){
-      const [x,y,z]=local(S.table,...tip,face);
-      if(x<220||x>1000||y<0||y>520)continue;
-      const compression=plushSurface(x,y)-z;
-      const jaw=smooth(357,436,y);
-      const depth=weight*clamp(compression+(j?5.9:2.7)+11*jaw,0,38);
-      if(depth<.02)continue;
-      for(let i=0;i<vertex.count;i++){
-        const idx=i*3,u=rest[idx]-x,v=-rest[idx+1]-y;
-        if(abs(u)>117||abs(v)>100)continue;
-        const d=depth*lens(u,v,j?41:45,j?35:39+16*jaw);
-        if(d<=rest[idx+2]-vertex.array[idx+2])continue;
-        vertex.setZ(i,rest[idx+2]-d);
-        vertex.setY(i,rest[idx+1]-d*.22);
+  // Compress the fur under the real finger pads, on both the body
+  // and the moving paws. Work in table space, then carry the indentation
+  // back through each part's own hinge. Use the deepest local impression,
+  // never add the pressure of neighbouring fingers.
+  const localPoint=new T.Vector3(),into=new T.Matrix4(),from=new T.Matrix4(),mat=new T.Matrix4();
+  const patch=Array.from({length:50},()=>new T.Vector4());
+  // Partition the samples into horizontal strips before visiting the
+  // cloth. A vertex in the belly need not test pads beside an ear.
+  const strips=Array.from({length:36},()=>[]),counts=new Uint8Array(strips.length);
+  const strip=y=>clamp(Math.floor((y+2070)/64),0,strips.length-1);
+  let pads=0;
+  function stamp(v,r){
+    const p=patch[pads++].set(v.x,v.y,v.z-r,1/max(43,4.86*r));
+    for(let j=strip(v.y-36);j<=strip(v.y+36);j++)strips[j][counts[j]++]=p;
+  }
+  function pressFur(){
+    pads=0;counts.fill(0);hands.left.pads(stamp);hands.right.pads(stamp);
+    toy.updateWorldMatrix(true,true);
+    mat.copy(S.table.matrixWorld).invert();
+    for(const part of blanket){
+      const {item,attr,rest}=part;
+      into.copy(mat).multiply(item.matrixWorld);
+      from.copy(into).invert();
+      if(part.dirty){attr.array.set(rest);attr.needsUpdate=true;part.dirty=false}
+      for(let j=0;j<attr.count;j++){
+        const q=localPoint.fromArray(rest,3*j).applyMatrix4(into);
+        const band=strip(q.y),stripPads=strips[band];
+        let dent=0;
+        for(let i=0;i<counts[band];i++){
+          const p=stripPads[i],u=q.x-p.x;
+          if(abs(u)>36)continue;
+          const v=q.y-p.y;
+          if(abs(v)>36)continue;
+          dent=max(dent,q.z-p.z+3.26-(u*u+v*v)*p.w);
+        }
+        if(dent<=0)continue;
+        q.z-=min(13,dent);
+        q.applyMatrix4(from);attr.setXYZ(j,q.x,q.y,q.z);part.dirty=true;
       }
+      if(part.dirty)attr.needsUpdate=true;
     }
   }
   panel(body,'Soft middle',[[414,474,731,-8,61],[511,407,803,-22,123],[689,343,853,-44,149],
@@ -104,7 +130,26 @@ window.plushScene=(S,parent,hands)=>{
   panel(body,'Satin ribbon',[[449,659,808,129,144],[479,631,836,132,151],[562,645,847,124,150],[637,655,727,130,141]],23,18);
   const charm=joint(body,'Moon charm',735,487,161);
   panel(joint(charm,'Gold',-735,-487,-161),'Crescent',[[489,724,743,155,164],[518,718,752,156,169],[546,720,762,157,166]],15,12);
-  const arms=[];
+  // The toes have a different inertia than the arm sewn to the shoulder.
+  // Rotate around a weighted bend line inside the stuffing, then make the
+  // pad impressions in this deformed surface (never in the previous frame).
+  const arms=[],paws=[],feet=[];
+  function floppy(x,y,z,radius){
+    const panel=blanket.at(-1),base=panel.rest.slice(),weights=new Float32Array(base.length/3);
+    for(let j=0;j<weights.length;j++)weights[j]=smooth(-radius,radius,-base[3*j+1]-y);
+    return (turn,dip,compress)=>{
+      const {rest}=panel,c=cos(turn),s=sin(turn),d=sin(dip),e=cos(dip);
+      for(let j=0;j<weights.length;j++){
+        const w=weights[j];if(!w)continue;
+        const k=3*j,u=base[k]-x,v=base[k+1]+y,t=base[k+2]-z;
+        const h=u*s+v*c;
+        rest[k]=base[k]+w*(u*(c-1)-v*s);
+        rest[k+1]=base[k+1]+w*(h*e-t*d-v+compress);
+        rest[k+2]=base[k+2]+w*(h*d+t*(e-1));
+      }
+      panel.dirty=true;
+    };
+  }
   for(let i=0;i<2;i++){
     const x=i?746:472;
     const jointArm=joint(body,'Paw '+i,x,502,72);arms.push(jointArm);
@@ -113,13 +158,15 @@ window.plushScene=(S,parent,hands)=>{
       [[453,682,764,15,72],[531,698,803,55,145],[670,728,870,68,158],[856,763,939,68,171],[933,794,952,86,166],[998,834,928,80,105]]:
       [[444,437,539,24,69],[539,361,529,60,148],[688,289,486,71,153],[842,218,432,78,164],[927,204,396,79,158],[1001,282,347,86,116]];
     panel(part,'Fuzzy arm',rows,26,34);
+    paws.push(floppy(i?814:373,709,106,176));
     panel(body,'Dangling foot',i?
       [[875,724,782,63,155],[936,661,855,100,195],[1028,638,985,93,213],[1140,647,1016,106,227],[1218,695,976,77,192],[1254,749,921,77,100]]:
       [[874,398,474,62,145],[941,335,544,103,190],[1028,200,570,91,224],[1139,176,537,90,226],[1223,230,500,110,197],[1254,293,453,110,133]],34,30);
+    feet.push(floppy(i?763:444,963,141,105));
   }
   const tail=joint(body,'Tail tip',846,856,-91);
   panel(joint(tail,'Tipped tail',-846,-856,91),'Plume',[[507,876,1011,-169,-65],[564,834,1063,-154,-21],[668,837,1125,-163,-13],[747,913,1125,-155,-40],[858,817,1092,-162,-41],[984,817,1018,-134,-80]],24,31);
-  const chin=[628,446,176],ears=[[371,195,151],[841,162,139]];
+  const chin=[616,452,176],ears=[[354,161,151],[867,151,139]];
   // Critically damped travel between the belly, chin and ears. The velocity
   // survives repeated visitor taps, so changing direction never snaps a wrist.
   const follow=(a,key,dest,speed)=>{
@@ -171,6 +218,7 @@ window.plushScene=(S,parent,hands)=>{
     const interactive=follow(a,'interested',target?1:0,12);
     const leftWave=waveAt(clock-(m.pawL??-30)),rightWave=waveAt(clock-(m.pawR??-30));
     m.paws=[leftWave,rightWave];
+    m.toes=[follow(a,'toesL',leftWave,16.5),follow(a,'toesR',rightWave,15.4)];
     const wave=max(leftWave,rightWave);
     m.waveAmt=wave;
     m.clearance=follow(a,'pawRoom',clamp(wave*1.4),18);
@@ -188,7 +236,10 @@ window.plushScene=(S,parent,hands)=>{
     const lifting=windowed(t,6.61,8.06,8.96,10.38);
     const quiet=1-follow(a,'pauseCuddle',clamp(interactive+.56*wave),5.64);
     m.nestle=lifting*quiet;
-    m.gather=windowed(t,6.51,7.76,9.24,10.56)*quiet;
+    m.load=m.nestle-follow(a,'carry',m.nestle,10.8);
+    m.sway=m.nestle-follow(a,'carrySlow',m.nestle,7.5);
+    m.gather=windowed(t,6.33,7.47,9.56,10.51)*quiet;
+    m.seat=windowed(t,6.66,7.86,9.26,10.25)*quiet;
     m.relax=windowed(t,7.93,8.49,9.08,9.79)*quiet;
     const weight=m.nestle,exhale=m.relax;
     // Preserve the unfinished stroke when the visitor chooses another ear.
@@ -238,9 +289,9 @@ window.plushScene=(S,parent,hands)=>{
     gleam.value=.1+.46*windowed(t,3.69,3.96,4.02,4.29)+wave*.51;
     flush.value=clamp(.12+.26*squeeze*(upL+upR)+.47*wave+.31*n);
     const height=827-208*n+10*relax+3.2*sin(t*1.5)-3*m.pressure*squeeze-9*arrival+10*m.shy;
-    set(toy,750+132*n-9*relax+7*swing-13*upL+5*upR,height,501-134*n+6*arrival);
+    set(toy,714+124*n-9*relax+7*swing-13*upL+5*upR,height,484-98*n+6*arrival);
     toy.scale.setScalar(.486);
-    rotate(toy,-.147+.013*sin(t*1.65)-.165*n,-.139+.036*swing+.054*n,
+    rotate(toy,.093+.013*sin(t*1.65)+.022*n,-.048+.036*swing+.043*n,
       .107+.066*n+.014*swing-.042*upL+.024*upR+.026*arrival);
     neck.rotation.set(-.044-.027*m.pressure*squeeze-.021*relax,.05*swing,
       -.025+.073*upL-.059*upR-.012*cos(t*1.41)+squeeze*.025*(m.pressure-.5)-.018*relax);
@@ -251,45 +302,88 @@ window.plushScene=(S,parent,hands)=>{
       const fit=clamp(S.skull(x,y)+3.5-z,-15,15);
       toy.position.z+=fit*smooth(.92,.999,n)*smooth(.94,1,a.w);
     }
+    const [,cy,cz]=local(toy);
+    m.shadowOffset=[-24+125*n,cy-827,min(288,cz-137)];
     charm.rotation.z=.09*swing+.02*sin(t*3.7)+.084*(n-m.gather);
-    tail.rotation.z=-.02*sin(t*2.13)-.046*wave+.052*(n-m.gather);
+    tail.rotation.z=-.02*sin(t*2.13)-.046*wave+.052*(n-m.gather)-.21*m.sway;
     for(const [i,arm] of arms.entries()){
       const sign=i?1:-1;
-      arm.rotation.z=sign*(.018+.013*sin(2.56*t+i)+.018*m.pressure*squeeze+m.paws[i]);
-      arm.rotation.x=.165*m.paws[i];
+      const p=m.paws[i],trail=m.toes[i]-p;
+      arm.rotation.z=sign*(.018+.013*sin(2.56*t+i)+.018*m.pressure*squeeze+.902*p+.573*m.gather*(1-p))-.163*m.load;
+      arm.rotation.x=.145+.056*i+.474*p;
+      paws[i](sign*(.91*trail-.195*p-.31*m.gather*(1-p))-.45*m.load,.17*p+.21*trail,8*p+8*n);
+      feet[i](-.38*m.sway+sign*(.035*n+.023*sin(t*2.16+i)),.057*n+.11*m.load,-33*m.load+8*relax);
     }
 
-    vertex.array.set(rest);
     // A hand-over-hand transfer. The supporting wrist comes forward only
     // after the other hand has moved from the cheek back down to the tummy.
     for(let i=0;i<2;i++){
       const side=i===0?-1:1, lift=i?upR:upL;
-      const pet=(i?smooth(.239,.947,swap):(1-smooth(.053,.761,swap))*(1-.655*m.gather));
+      const pet=(i?smooth(.239,.947,swap):(1-smooth(.053,.761,swap))*(1-m.gather));
       const arc=sin(PI*lift);
       const off=(stroke-.5)*squeeze,trail=(m.follower-.5)*squeeze*pet;
       const region=[mix(chin[0]+side*32,ears[i][0],lift)+side*(85*arc+17*off-8*m.arc)-side*12*sweep,
         mix(chin[1],ears[i][1],lift)-35*arc+33*off+36*sweep,0];
       region[2]=plushSurface(region[0],region[1])-11*stroke*pet*squeeze+40*arc;
       const goal=local(face,...region);
-      const cup=local(body,608+side*92,707,155);
+      const cup=local(body,606+side*(i?121+46*n:132-12*n),610+13*n,138);
       const k=goal.map((v,j)=>mix(cup[j],v,pet));
       k[0]+=side*(6*off*pet+14*sin(PI*pet));
       // Ease the supporting hand forwards as a paw comes up.
       k[2]+=4.85-3.9*off*pet+32*sin(PI*pet)+14*m.clearance*(1-pet);
       const h=i?hands.right:hands.left;
-      const tips=h.place({pose:'hold',to:'scratch',curl:pet,at:k,touch:true,
-        scale:.975,pole:[670+side*(444-67*pet),1297,212+68*lift],freedom:1-.26*a.w,
-        frame:[[-side*(.7-.09*lift),-.48-.17*lift+.059*off,.48-.15*pet],[side*(.52+.12*pet),.09*off,.84]],
+      const low=1-a.w;
+      k[2]+=57*low+mix(i?5.65:4.2,i?3.6+4.4*lift:1.08+7.31*lift,pet)-(i?7.1:3.96)*n;
+      // A full crook brings the ring finger around the edge of the ear.
+      // Let the carpus rise a little as the two leading joints close.
+      k[2]+=lift*(1.03+3.6*smooth(.03,.39,off))+m.clearance*pet*3.75;
+      const leave=smooth(.0,.68,low);
+      const arcOfWrist=[
+        mix(i?.742+.068*n:.761-.341*n,i?.71-.29*lift:.613-.212*lift,pet)+.668*leave,
+        mix(i?1.005+.184*n:.928-.066*n,i?1.064-.014*lift:.719+.259*lift,pet)-.182*leave,
+        mix(i?.126+.13*n:.053+.109*n,i?-.089-.196*lift:-.113-.087*lift,pet)-.258*leave,
+        mix(i?.681+.028*n:.631-.26*n,i?.621-.012*lift:.579+.036*lift,pet)-.061*leave
+      ];
+      // Transfer weight diagonally. The loose paw rests over her right
+      // thumb first. Only then does the bracelet hand scoop the lower foot.
+      const support=1-pet,seat=i?m.seat*support:0,load=i?0:support*m.gather;
+      const steady=i?support*(1-seat):0;
+      const keep=smooth(.831,.998,a.w);
+      const fingers=[.301*off*pet,.222*trail,.069*trail,.035*trail];
+      const thumb=[0,0,0];
+      if(i){
+        const ankle=local(body,749+12*n,1122-35*n+15*m.load,236-5*n+7*m.load);
+        k[0]=mix(k[0]-4.5*steady,ankle[0],seat);
+        k[1]=mix(k[1]+5*steady,ankle[1],seat);
+        k[2]=mix(k[2]-1.8*steady,ankle[2],seat)+sin(PI*seat)*57+8*seat+(31*m.gather+11*wave)*(1-seat)+6*steady*(1-keep)
+          +steady*(7.1*sin(PI*m.gather)+6*m.clearance);
+      }else{
+        k[0]-=8*load;k[1]+=30*load;k[2]-=11*load;
+        k[2]+=load*(1-smooth(.46,.97,n))*22+9*load*(1-n);
+      }
+      const supportArc=i?[.716,.881,-.044,.592]:[.435,.922,.13,.379];
+      const under=[.862-.066*n,1.14+.224*n,.128+.152*n,.659];
+      for(let j=0;j<4;j++){
+        const mixIn=(i?support:load)*keep;
+        const next=mix(supportArc[j],under[j],seat);
+        arcOfWrist[j]=mix(arcOfWrist[j],next,mixIn);
+        fingers[j]+=(steady*[.045,.113,.145,.201][j]+seat*[.023,.072,.10,.167][j]+load*[.073,.065,.133,.206][j])*keep;
+      }
+      thumb[1]=((.176-.132*wave)*steady-.185*seat+.164*load)*keep;
+      thumb[2]=(-.068*steady+.203*seat-.05*load)*keep;
+      h.place({pose:'hold',to:'scratch',curl:pet,at:k,touch:true,
+        scale:.945,gripArc:arcOfWrist,clavicle:i?-.114+.28*n:-.075,
         // The index finger leads. A softer curl travels from the middle
         // finger towards the relaxed ulnar pair a fraction of a beat later.
-        bend:-.072*off*pet+.014,stroke:[.301*off*pet,.222*trail,.069*trail,.035*trail]});
-      if(pet>.55)pressFur(tips,smooth(.55,.98,pet));
+        bend:-.072*off*pet+.014,stroke:fingers,thumbRoll:thumb});
     }
-    vertex.needsUpdate=true;
+    pressFur();
     mark('ear-l',face,...ears[0],70,69);mark('ear-r',face,...ears[1],70,69);
     mark('chin',face,...chin,118,62);
     for(let i=0;i<2;i++){
-      const pt=local(arms[i],i?138:-148,365,59);
+      const node=arms[i].children[0].children[0];
+      localPoint.fromBufferAttribute(node.geometry.attributes.position,27*29+13);
+      const pt=local(node,localPoint.x,-localPoint.y,localPoint.z);
       mark(i?'paw-r':'paw-l',S.table,...pt,60,119);
     }
     mark('cat',body,606,620,115,194,307);
@@ -307,7 +401,7 @@ window.plushScene=(S,parent,hands)=>{
     }
     if(z.startsWith('paw-')||z==='cat'){
       if(!a.lowering&&a.w>.98)a.length=max(a.length,a.t+2.7);
-      const key=z==='paw-r'?'pawR':'pawL';
+      const key=z==='paw-l'?'pawL':'pawR';
       if(a.t-(m[key]??-30)>1.72)m[key]=a.t;
       a.emit('paw',{zone:z});return true;
     }

@@ -53,14 +53,41 @@ window.butterflyScene=(S,parent)=>{
       parts.push({fore,sign,hinge});
     }
   }
+  // Read the knot from the current ribbon itself. The bow has a small
+  // independent lag behind the head, even in very light wind.
+  const landings=new WeakMap(),flight=new T.Quaternion(),base=new T.Quaternion();
+  const axes=new T.Matrix4(),q=new T.Quaternion(),attitude=new T.Euler();
+  function landing(side){
+    const lock=S.head.getObjectByName('Ringlets '+side);
+    if(!landings.has(lock)){
+      const p=lock.geometry.attributes.position;
+      const x=side<0?394:921,y=side<0?451:405;
+      let i=0,d=Infinity;
+      for(let k=0;k<p.count;k++){
+        const r=(p.getX(k)-x)**2+(p.getY(k)+y)**2;
+        if(r<d){d=r;i=k}
+      }
+      const v=j=>S.P().fromBufferAttribute(p,j);
+      const normal=S.P().fromBufferAttribute(lock.geometry.attributes.normal,i).normalize();
+      const across=v(i+1).sub(v(i-1)).projectOnPlane(normal).normalize();
+      const up=S.P().crossVectors(normal,across);
+      const rot=new T.Quaternion().setFromRotationMatrix(axes.makeBasis(across,up,normal));
+      rot.multiply(q.setFromAxisAngle(S.P(0,0,1),-.43*side));
+      landings.set(lock,{at:v(i).addScaledVector(normal,.82*10),rot});
+    }
+    const {at,rot}=landings.get(lock);
+    const p=local(lock,at.x,-at.y,at.z,parent);
+    parent.getWorldQuaternion(base).invert().multiply(lock.getWorldQuaternion(q)).multiply(rot);
+    return p;
+  }
   function enter(a){
     Object.assign(a.state,{side:-1,from:[92,749,274],p:[92,749,274],start:0,duration:3.38,cross:false,visits:0});
   }
   function relocate(a,side){
     const b=a.state;
     if(a.lowering||a.t-b.start<.6||a.t>13)return;
-    const crossed=side!==b.side;
-    Object.assign(b,{from:b.p.slice(),side,start:a.t,duration:crossed?2.93:1.81,cross:crossed,visits:b.visits+1});
+    const crossed=(b.p[0]-651)*side<0||b.p[1]<6;
+    Object.assign(b,{from:b.p.slice(),depart:insect.quaternion.clone(),lift:b.air||0,side,start:a.t,duration:crossed?2.93:1.81,cross:crossed,visits:b.visits+1});
     a.emit('flight',{side,visits:b.visits});
   }
   function pose(a){
@@ -73,24 +100,38 @@ window.butterflyScene=(S,parent)=>{
   }
   function place(a,mark){
     const b=a.state,dt=a.t-b.start,side=b.side;
-    const perch=side<0?local(S.head,379,441,115):local(S.head,934,392,120);
+    const perch=landing(side);
     const u=smooth(0,b.duration,dt),up=sin(PI*u),leave=smooth(13.34,16.09,a.t);
     const drift=a.active==='butterfly'?smooth(.03,.43,a.over):0;
-    const w=clamp(a.w,0,1),fly=max(up,leave,1-w,.35*drift);
-    const h=side<0?-1:1;
-    const x=mix(b.from[0],perch[0],u)+(b.cross?sin(u*2*PI)*37:h*(187+65*cos(5*u)))*up+h*leave*620;
-    const y=mix(b.from[1],perch[1],u)-(b.cross?344:255)*up+sin(4*PI*u)*52*up-248*leave-22*drift;
-    const z=mix(b.from[2],perch[2],u)+145*up+164*leave;
-    const flutter=dt*24.4+sin(dt*3.4)*2.2;
-    const bob=sin(a.t*3.1)*3+fly*(sin(flutter)*4+10*cos(7*dt));
-    b.p=[x,y+bob,z];
+    const w=clamp(a.w,0,1),fly=b.air=max(up,leave,(b.lift||0)*(1-smooth(0,.18,u)));
+    const [x0,y0,z0]=b.from;
+    // First clear the outer loop, then cross above the crown. A tap
+    // during the ascent should start at the current height and bank.
+    let x,y;
+    if(b.cross){
+      const over=smooth(.196,.804,u);
+      const rise=smooth(0,.302,u),fall=smooth(.698,1,u);
+      const summit=-106-15*up;
+      x=mix(x0,perch[0],over)+side*134*(2*over-1)*sin(PI*u)**.74;
+      y=mix(mix(y0,summit,rise),perch[1],fall);
+    }else{
+      x=mix(x0,perch[0],u)+side*(132+35*cos(5*u))*up;
+      y=mix(y0,perch[1],u)-(b.visits?143:255)*up+sin(4*PI*u)*45*up;
+    }
+    const z=mix(z0,perch[2],u)+174*up+164*leave;
+    const flutter=a.t*24.4+sin(a.t*3.4)*2.2;
+    const bob=fly*(sin(flutter)*3+8*cos(7*a.t));
+    b.p=[x+side*620*leave,y+bob-248*leave,z];
     set(insect,...b.p);
     insect.scale.setScalar((.82+.12*fly)*(.075+.925*w));
-    insect.rotation.set(.15+.17*up,.26*h+.58*sin(a.t*3.1)*up,-.47*h+.11*sin(a.t*1.79)-.76*cos(u*PI)*up);
+    flight.setFromEuler(attitude.set(.15+.17*up,.24*side+.42*sin(a.t*3.1)*up,
+      -.47*side+.11*sin(a.t*1.79)-.76*cos(u*PI)*up));
+    if(b.depart)base.slerp(b.depart,1-smooth(.015,.45,u));
+    insect.quaternion.copy(base).slerp(flight,max(up,leave));
     for(const {hinge,fore,sign} of parts){
-      const spread=.43+.22*sin(a.t*3.51)+.07*cos(a.t*7.12);
+      const spread=.43+.22*sin(a.t*3.51)+.07*cos(a.t*7.12)+.15*drift*(1+sin(a.t*14.3));
       const wing=flutter+(fore?0:-.41);
-      hinge.rotation.y=-sign*mix(spread,.53+.75*sin(wing),fly);
+      hinge.rotation.y=-sign*mix(spread,.68+.58*sin(wing),fly);
       hinge.rotation.z=sign*.09*(fore?1:-1)*cos(wing)*fly;
     }
     if(w>.4&&leave<.5)mark('butterfly',insect,0,0,0,99,96);

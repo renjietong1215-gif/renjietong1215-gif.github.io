@@ -419,7 +419,7 @@
         wash(back,x,y,154,'#72bbff',b.f*(.056+.17*b.progress));
         sparks(art.blue,b.center,b.flash,74,11);
       }else{
-        const c=front;
+        const c=back;
         c.save();c.strokeStyle='#ffffff';c.lineCap='round';
         for(let i=0;i<12;i++){
           const dt=(b.d-2.36-.41*i)/3.37;
@@ -505,7 +505,7 @@
       }
       if(twirl){
         const [u,v]=twirl.p;
-        stamp(front,art.star,u*W+2,v*H-4,unit*(7+3*twirl.tug),twirl.tug*.94,t*.22);
+        stamp(front,art.star,u*W,v*H,unit*(3.4+1.9*twirl.tug),twirl.tug*.77,t*.22);
       }
       if(fan)sparks(art.sun,fan.p,fan.flash,84,7);
       if(orbit){

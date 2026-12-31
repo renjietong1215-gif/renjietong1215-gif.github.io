@@ -169,6 +169,7 @@ window.makeAtelier=env=>{
   };
   function tailor(id){
     const {hem}=window.SakuraTailoring.patterns[id];
+    const outline=window.SakuraSleeves.cuts[id].body;
     mode.value=({pearl:8,moon:6,magnolia:7,celeste:6,hydrangea:6,solstice:3,maple:1,lilac:0})[id]??clothIds.indexOf(id);
     ctx.save();ctx.fillStyle='black';ctx.fillRect(0,0,1024,1024);
     ctx.scale(1024/1254,1024/1254);
@@ -178,6 +179,15 @@ window.makeAtelier=env=>{
     clearMeshes(pins);
     for(const [px,py,rad] of findings[id]||[]){
       const r=rad*k;
+      // The ends of a braid may have been on the original sleeve.
+      // Only emboss a stone when its entire setting has backing cloth.
+      const covered=y=>{
+        let j=0;
+        while(j<outline.length-2&&y>outline[j+1][0])j++;
+        const a=outline[j],b=outline[j+1],t=clamp((y-a[0])/(b[0]-a[0]));
+        return X(px)-r>a[1]+t*(b[1]-a[1])&&X(px)+r<a[2]+t*(b[2]-a[2]);
+      };
+      if(!covered(Y(py)-r)||!covered(Y(py)+r))continue;
       surface(pins,'Raised detail '+id,21,7,(u,v)=>{
         const a=u*PI*2,x=X(px)+r*cos(a)*v,y=Y(py)+r*sin(a)*v;
         const z=coatZ(x,y)+1.3+r*.48*sqrt(max(0,1-v*v));
