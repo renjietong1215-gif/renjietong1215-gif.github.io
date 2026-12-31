@@ -385,7 +385,7 @@ window.SakuraSleeves=(()=>{
     hydrangea:[586,639, 986,1088, [[882,458],[936,562],[972,590],[1035,596],[1091,580]]]
   };
   function underarm(T,clothes,id,map){
-    if(!darts[id])return;
+    if(!darts[id]||id==='rose')return;
     const [l,r,t,b,width]=darts[id],start=width[0][0],end=width.at(-1)[0];
     const front=clothes.getObjectByName('Tailored bodice '+id).geometry;
     const point=front.attributes.position,index=front.index.array;
@@ -577,6 +577,397 @@ window.SakuraSleeves=(()=>{
     geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
     geometry.computeVertexNormals();return geometry;
   }
+  // Tile in cloth space, with a separate length scale for the warp.
+  // The same surface is used in the portrait, on the form and in GLB.
+  let teaSilk=null;
+  function roseDamask(T){
+    if(teaSilk)return teaSilk;
+    const c=document.createElement('canvas').getContext('2d',{alpha:false});
+    const W=648,H=468,scale=2;
+    c.canvas.width=W*scale;c.canvas.height=H*scale;c.scale(scale,scale);
+    function wash(x,y,u,v,stops){
+      const g=c.createLinearGradient(x,y,u,v);
+      stops.forEach((color,k)=>g.addColorStop(k/(stops.length-1),color));return g
+    }
+    function fill(p,ink){c.fillStyle=ink;c.fill(p)}
+    function trace(p,w,ink){c.strokeStyle=ink;c.lineWidth=w;c.stroke(p)}
+    function point(x,y,r,tint){c.beginPath();c.arc(x,y,r,0,2*PI);c.fillStyle=tint;c.fill()}
+    c.lineCap='round';c.lineJoin='round';
+    c.fillStyle='#edaca4';c.fillRect(0,0,W,H);
+    // Paired jacquard sprays. Slightly offset the two passes of satin yarn.
+    const vine=new Path2D('M0 0C2-13 4-24 1-38S-2-62 0-91 M0-11Q1-36 25-49T53-91');
+    const spray=new Path2D('M0 0 Q-5-7-2-17 Q1-23-2-29 Q9-26 5-18 C8-21 10-19 10-23 Q13-16 6-14 Q10-14 12-18 C12-9 1-13 0 0Z');
+    const blade=new Path2D('M0 0 C1-11-8-11-4-19 C-3-16 4-18 3-11 Q4-15 8-16 C10-7 1-10 0 0Z');
+    function leaf(x,y,a,m,p=spray){
+      c.save();c.translate(x,y);c.rotate(a);c.scale(m*1.46,m*1.12);
+      trace(p,1.32,'#d08c8159');
+      fill(p,wash(-4,0,9,-17,['#f9bdae','#ffe1cf','#ffd0bb','#fff4e6','#ffd0bf']));
+      trace(new Path2D('M0 0Q0-8 2-13'),'0.72','#de9b8a');
+      c.restore()
+    }
+    for(let j=-1;j<=7;j++)for(let i=-1;i<=6;i++)for(let side of [-1,1]){
+      c.save();c.translate(i*108+27*(j%2),j*81);c.scale(side,.938);c.globalAlpha=.68;
+      trace(vine,2.15,'#da9180');trace(vine,1.28,'#ffe7d5');
+      leaf(12,-18,1.46,.65,blade);leaf(36,-13,.63,.65);leaf(47,-39,-.42,.51,blade);leaf(40,-18,1.17,.52,blade);leaf(0,-8,.56,.63,blade);leaf(0,-24,.36,.77);leaf(3,-31,1.47,.72,blade);
+      leaf(8,-39,1.31,.88);leaf(17,-45,1.94,.86,blade);
+      leaf(21,-47,1.34,.71);leaf(27,-53,.09,.63);leaf(34,-58,1.29,.71,blade);
+      leaf(4,-52,.67,.59,blade);leaf(0,-56,.27,.58);leaf(36,-61,.82,.64);
+      point(11,-55,1.43,'#ffdbc5');point(15,-59,1.14,'#ffdfd4');
+      point(29,-32,1.12,'#ffdfcd');point(33,-28,1.76,'#fec8b5');
+      c.restore()
+    }
+    // A bent gold stem with three raised silk buds. Leave generous plain
+    // fabric at the underarm. Wrap the motif through the UV seam.
+    function gilt(p,w,highlight=true){
+      if(typeof p==='string')p=new Path2D(p);
+      c.save();c.translate(.9,1.95);trace(p,w+2.3,'#ad52513a');trace(p,w+1.1,'#9f5c4580');
+      c.restore();trace(p,w+.56,'#b8754b');
+      trace(p,w,wash(0,-90,13,-3,['#bb7948','#ffe7ac','#c58d53','#92562d','#efc18a','#ffebb7','#c8915d']));
+      if(highlight){c.save();c.translate(-.43,-.57);trace(p,.82,'#fff3cc');c.restore()}
+    }
+    function laurel(x,y,a,s,m=1){
+      c.save();c.translate(x,y);c.rotate(a);c.scale(s*m,m);
+      const p=new Path2D('M0 0C-8-8-8-12-2-17Q1-20 0-26C3-22 9-16 7-10C6-6 2-2 0 0Z');
+      c.save();c.translate(1.4,1.9);fill(p,'#ab575780');c.restore();
+      fill(p,wash(-6,-14,7,-12,['#efa96f','#fff5c9','#b87747','#925129','#edb671','#ffdf98']));
+      trace(p,.52,'#a76144');
+      trace(new Path2D('M0 0Q-2-9 1-17T0-25'),1.07,'#fff0bc');
+      for(let k=0;k<6;k++){
+        const q=new Path2D();q.moveTo(0,-4-k*2.24);
+        q.lineTo(-5.7+.2*k,-8-k*2.1);trace(q,.66,'#ffe7ae');
+        const b=new Path2D();b.moveTo(.12,-5.5-k*2.24);b.lineTo(5.4,-9.2-k*2);
+        trace(b,.62,'#ffc67c');
+      }
+      c.restore()
+    }
+    function rose(x,y,tilt,m){
+      c.save();c.translate(x,y);c.rotate(tilt);c.scale(m,m);
+      const petal=(path,l,t,r,b,a)=>{
+        const p=new Path2D(path);
+        fill(p,wash(l,t,r,b,a));trace(p,.55,'#fdf0d2bb');
+      };
+      const rim='M0 1C-14-1-19-20-12-27Q-8-36 4-34C14-34 19-23 15-12Q10 1 0 1Z';
+      const shadow=new Path2D(rim);
+      c.save();c.translate(1,3);trace(shadow,5,'#9b47402b');fill(shadow,'#ac455d77');c.restore();
+      petal(rim,0,-34,3,1,['#fff5df','#fba59e','#d54c51','#b73546','#f39486']);
+      petal('M-12-23Q-13-32-1-33Q-8-29 5-24Q2-13-12-23Z',-9,-30,-3,-22,['#ffe1c5','#f87a78','#c73945']);
+      petal('M-6-27C-7-35 8-33 7-29C4-27 1-29 1-26Q1-23-6-27Z',-1,-32,1,-26,['#fff0db','#ee8d90','#ba3041']);
+      petal('M5-29Q18-32 13-13Q11-16-2-17Q8-23 5-29Z',5,-26,13,-12,['#ffe7cc','#f87b81','#b93744']);
+      petal('M-13-29Q-12-21 6-19Q14-11 4-2C-12-3-21-21-13-29Z',-15,-22,1,-4,['#fff8da','#f9a09c','#e35365','#a03535']);
+      petal('M-2 0C-14-16 14-19 14-27Q24-18 10-4Q7 1-2 0Z',4,-19,14,-9,['#fffbdc','#ffd5bd','#f89b91','#f36a78','#bb4146']);
+      petal('M-1 2Q-15 1-18-18Q-11-10-6-11Z',-15,-10,-4,0,['#ffdec9','#ffaf99','#bf4c49']);
+      const tuck=new Path2D('M-3 2Q-7 1-12-10Q-3-4 0-2Q5-7 11-7Q6 1 2 3Q3 0-3 2Z');
+      fill(tuck,wash(-11,-4,7,-3,['#fffacd','#dca460','#83572e','#ffde8d','#ae5d33']));
+      trace(tuck,.5,'#f5d194');gilt('M0-2Q-.5 3-3 7',1.5,false);c.restore();
+    }
+    for(let dx of [0,W]){
+      c.save();c.translate(dx+23,H-39);c.rotate(.16);c.scale(.94,1.10);
+      c.shadowColor='#9b535829';c.shadowBlur=7;c.shadowOffsetX=2;c.shadowOffsetY=5;
+      gilt('M27 2C19-24-10-57-19-108',2.95);
+      gilt('M-15-86Q-26-98-51-104 M-7-72Q8-90 25-86 M9-30Q23-61 43-71M8-29C-11-48-28-38-50-61',2.03);
+      c.shadowBlur=0;c.shadowColor='transparent';
+      laurel(-14,-83,-1.02,-1,1.12);laurel(-24,-94,-.64,1,.77);
+      laurel(-8,-70,.93,-1,1.09);laurel(5,-82,1.45,1,.85);
+      laurel(16,-44,.11,-1,.78);laurel(22,-55,1.08,1,.82);
+      laurel(20,-15,1.24,1,1.12);laurel(16,-20,.64,1,.84);
+      laurel(0,-34,-1.77,-1,1.02);laurel(-21,-41,-1.22,1,.81);
+      laurel(-7,-40,-.1,1,.78);laurel(-26,-47,-.34,-1,.71);
+      rose(-19,-109,-.35,1.04);rose(-43,-56,-.97,.84);rose(38,-68,.42,.75);
+      for(let [x,y] of [[-36,-84],[-39,-78],[-44,-82],[4,-13],[-2,-16],[3,-20],[48,-36]]){
+        point(x+.9,y+1.4,2.92,'#96514488');point(x,y,2.68,'#cd8a53');point(x-.3,y-.63,2.09,'#fff0bf');point(x-1.1,y-.85,.87,'white');
+      }
+      c.restore()
+    }
+    // Sub-pixel threads share the same sampling and mip levels as the motif.
+    const threads=document.createElement('canvas');threads.width=threads.height=96;
+    const wt=threads.getContext('2d');
+    let seed=2393;
+    for(let i=0;i<96;i++)for(let j=0;j<96;j++){
+      seed=16807*seed%2147483647;
+      const a=.041*sin(PI*(i+j)*.5)+.043*sin(PI*(i-j)/3)+.081*(seed/2147483647-.5);
+      wt.fillStyle=a>0?'rgba(255,244,213,'+a*1.75+')':'rgba(122,51,65,'+(-a)+')';
+      wt.fillRect(i,j,1,1)
+    }
+    c.resetTransform();c.fillStyle=c.createPattern(threads,'repeat');c.fillRect(0,0,W*scale,H*scale);
+    const cloth=new T.CanvasTexture(c.canvas);cloth.colorSpace=T.SRGBColorSpace;
+    cloth.name='Rose / satin embroidery';cloth.anisotropy=4;
+    cloth.wrapS=T.RepeatWrapping;
+    return teaSilk=cloth;
+  }
+  // Dress-block coordinates are shared by both panels and the sleeve.
+  // Positive y is down in the cutting pattern. The arm rotates in the
+  // port, leaving the bound edge and the chest pattern in place.
+  const crownY=681,scyeY=858;
+  function seamLine(side,y,z){
+    const fall=ease((y-767)/107);
+    return side>0?913+6*ease((y-681)/91)-62*fall+.288*z:
+      460+26*ease((y-681)/90)+38*ease((y-754)/104)-.134*(z-66);
+  }
+  function port(side,t){
+    const y=mix(crownY,scyeY,.5-.5*cos(t));
+    const z0=side>0?mix(-32,20,(y-crownY)/(scyeY-crownY)):
+      mix(25,62,ease((y-crownY)/130));
+    const c=sin(t),z=z0+c*(side>0?(c<0?135:114):(c<0?122:119));
+    // Snap in the same space before converting to the local socket.
+    return [seamLine(side,y,z),y,z].map(v=>Math.round(v*8192)/8192);
+  }
+  // One chest-space correction for the side panel, gathered sleeve,
+  // cuff and the hidden end of the arm. Applying it separately would
+  // move the facing through the biceps when a book is held close.
+  function waistSide(x,y,z){
+    const right=x>680;
+    const down=ease((y-935)/154);
+    const h=(right?ease((y-781)/82):ease((y-834)/81))*(1-ease((y-977)/201));
+    const r=right?42*ease((x-820)/53): -33*ease((573-x)/52);
+    return r*h*ease((z-(right?114:151-35*ease((y-849)/59))+down*62)/(right?82:96))
+      *(1-ease((z-215)/126))*(1-ease((right?x-883:504-x)/153));
+  }
+  function armholes(T,parent,name,strip,mat,surface){
+    // Both walls have the same row schedule. Rows 17..53 traverse
+    // opposite halves of a 72-edge armscye. Neither wall is capped.
+    const steps=116,first=17,last=first+36;
+    const run=(u,v,back)=>{
+      const row=Math.round(v*steps),s=u<.5?-1:1;
+      const t=PI*clamp((row-first)/36);
+      const [sx,h,sz]=port(s,back?-t:t);
+      const y=row<first?mix(581,crownY,row/first):row>last?
+        mix(scyeY,1254,(row-last)/(steps-last)):h;
+      const f=(y-581)/673;
+      const a=strip(u,f,back),w=s<0?u:1-u;
+      if(w>.36||y<590||y>1203)return a;
+      const old=strip(s<0?0:1,f,back);
+      const taper=ease((y-590)/26)*(1-ease((y-1052)/151));
+      const anchor=strip(s<0?.36:.64,f,back);
+      const p=w/.36;
+      const z0=y<crownY||y>scyeY?mix(sz,old[2],ease((y-scyeY)/248)):sz;
+      const x0=y>scyeY?seamLine(s,y,z0):sx-s*max(0,crownY-y)*(s>0?1.59:1.086);
+      let z=mix(z0,anchor[2],p*(2-p));
+      let x=mix(x0,anchor[0],p*(.11+.89*p));
+      x+=s*(s>0?.288:.134)*(z-mix(z0,anchor[2],p*(.11+.89*p)));
+      const k=ease((p-.45)/.55);
+      x=mix(x,a[0],k);
+      z=mix(z,a[2],k);
+      x=mix(a[0],x,taper);z=mix(a[2],z,taper);
+      x+=waistSide(x,y,z);
+      return [x,y,z,...body('rose',x,y)];
+    };
+    const face=mat.clone();
+    face.vertexColors=true;face.onBeforeCompile=mat.onBeforeCompile;face.customProgramCacheKey=mat.customProgramCacheKey;
+    const chest=surface(parent,name,116,steps,(u,v)=>run(u,v,false),face);
+    chest.userData.ownFabric=true;
+    const tone=new Float32Array(chest.geometry.attributes.position.count*3);
+    for(let j=0;j<=steps;j++)for(let i=0;i<=116;i++){
+      const gap=min(i,116-i);
+      const contact=ease((j-first+4)/7)*(1-ease((j-last-8)/13));
+      const muted=1-contact*(.66*exp(-gap/3.8)+.23*ease((j-first-7)/31)*(1-ease(gap/25)));
+      const idx=(j*117+i)*3;
+      tone[idx]=tone[idx+1]=tone[idx+2]=muted;
+    }
+    chest.geometry.setAttribute('color',new T.BufferAttribute(tone,3));
+    surface(parent,name+' back',56,steps,(u,v)=>run(1-u,v,true),mat);
+  }
+  function setSleeve(T,part,side,base){
+    // First six courses pinned. A cubic loft runs from the edge roll
+    // to the upper-arm section. The last ten keep the cuff's own fit.
+    const radial=72,stride=73,finish=34,pin=part.obj.userData.pinnedRows;
+    if(pin!==6||part.rings.length!==45)throw Error('Unmatched rose sleeve profile');
+    const ink=part.geometry.attributes.color,uv=part.geometry.attributes.uv;
+    const axes=[];
+    // Separate shoulder-to-hem grain and the transverse run of the
+    // embroidery. The top binding has width and does not map to a point.
+    const damask=part.obj.material.clone();
+    damask.map=roseDamask(T);damask.name='Rose tea / set-in jacquard';
+    part.obj.userData.gatherShading=true;
+    part.obj.material=damask;
+    const grain=[[0,294,114],[5,286,108],[8,265,100],[12,239,93],
+      [16,210,80],[20,181,67],[24,154,51],[28,128,33],[31,108,16],
+      [34,88,0],[37,62,0],[40,32,0],[43,3,0],[44,0,0]];
+    for(let i=0;i<=radial;i++){
+      const a=(i%radial)*PI/36,r=sin(a)*side,c=cos(a);
+      const [x,y,z]=port(side,PI*.5-a*side);
+      const at=new T.Vector3(x,-y,z).sub(base);
+      const turn=clamp(.5+.5*r);
+      const upper=max(0,r),inside=max(0,-r);
+      const edge=new T.Vector3(side*(60+45*r),142*upper-13*inside,31*c+4);
+      axes.push({at,r,c,turn,edge});
+      for(let j=0;j<part.rings.length;j++){
+        const b=73*j+i;
+        const [,m,f]=sample(grain,j);
+        const dist=m+f*r;
+        uv.setXY(b,side<0?1-i/radial:i/radial,dist/468);
+        const light=[.36,.52,.73,1.025,.899,.83][j]??(1-.12*(1-ease((j-6)/4)));
+        const ray=sin(11*a+.25*cos(2.3*a+dist/47)+1.12*j/45)+.54*sin(17*a+2.3*j/45)+.46*cos(6*a-.73*j/45);
+        const amount=.38+.49*(1-ease((j-7)/14))+.88*ease((j-24)/14);
+        const w=1+.118*ray*amount+.021*sin(5*a-2*j/45)+.032*cos(7*a-.047*j);
+        const shade=(.964-.22*inside+.06*c+.063*r)*w;
+        const pleat=1-.22*ease((j-38)/6);
+        const tone=light*shade*pleat;
+        ink.setXYZ(b,tone,tone,tone);
+      }
+    }
+    const A=new T.Vector3(),B=new T.Vector3(),C=new T.Vector3(),D=new T.Vector3();
+    const q=new T.Vector3(),tmp=new T.Vector3(),drv=new T.Vector3();
+    // The same gathers narrow into the binding at each end.
+    const creases=new Float32Array(ink.count);
+    const wave=new Float64Array(ink.count),folded=new Float64Array(ink.count);
+    const fixed=[0,.003,.007,.012,.019,.028],cords=[0,.025,.28,.66,.29,0];
+    for(let i=0;i<=radial;i++){
+      const a=2*PI*(i%radial)/radial;
+      const {r,c}=axes[i];
+      for(let j=0;j<45;j++){
+        const prog=clamp((j-5)/(finish-5)),t=.028+.972*prog;
+        const ripple=(5.11*sin(11*a+.4+1.18*t)+1.83*sin(17*a+2.4*t)+3.41*cos(6*a-1.1*t))*
+          (.59+.41*axes[i].turn);
+        wave[j*stride+i]=ripple*sin(PI*prog);
+        folded[j*stride+i]=ripple*.64*sin(PI*min(1,2.64*prog));
+        const seat=ease((j-3)/7)*(1-ease((j-10)/14));
+        const hem=ease((j-26)/13)*(1-ease((j-40)/4));
+        const phase=10*a+.86*cos(3*a+.1*j)-.49*sin(6*a+.082*j);
+        const g=.5+.5*cos(phase+.24*sin(14*a)-.73);
+        const f=.5+.5*sin(phase+.71);
+        const depth=clamp(.73+.29*cos(6*a-.53)+.15*cos(17*a+1.2));
+        const w=(.83*seat+.96*hem)*(.57+.49*depth);
+        const k=j*stride+i;
+        const groove=g*g*g;
+        const shadow=(1-.51*w*groove+.25*w*f*f);
+        const v=ink.getX(k)*shadow;
+        ink.setXYZ(k,v,v,v);
+        creases[k]=w*(2.7-7.7*groove+2.6*f*f);
+      }
+    }
+    const block={shape:null,depth:0,dispose:()=>damask.dispose()};
+    const line=new Float32Array(45*3);
+    const fitSide=attr=>{
+      for(let i=0;i<attr.count;i++){
+        const y=737-attr.getY(i);
+        if(y<781||y>1178)continue;
+        const x=attr.getX(i);
+        attr.setX(i,x+waistSide(x+base.x,y,attr.getZ(i)+base.z));
+      }
+    };
+    const shape=(obj,attr,dir,blend,live,length,delta)=>{
+      if(live&&obj.name.includes('Satin band')){
+        let deep=0;
+        for(let i=0;i<radial;i++)
+          deep=max(deep,length-tmp.fromBufferAttribute(attr,i).sub(delta).dot(dir));
+        block.depth=deep;
+      }
+      if(obj!==part.obj){
+        if(obj.name.includes('Resting')&&side>0)for(let i=0;i<attr.count;i++){
+          const y=737-attr.getY(i);
+          attr.setX(i,attr.getX(i)+(118+31*ease((y-1280)/330))*ease((y-1065)/272));
+        }
+        fitSide(attr);return;
+      }
+      const lift=ease((dir.z-.23)/.66)*blend;
+      for(let i=0;i<=radial;i++){
+        const {at,r,c,turn,edge}=axes[i];
+        A.copy(at);
+        B.copy(at).add(edge);
+        const press=lift*ease((dir.x*side-.036)/.37)*max(0,c);
+        B.x-=side*press*26;
+        B.z+=press*13;
+        D.fromBufferAttribute(attr,finish*stride+i);
+        C.fromBufferAttribute(attr,(finish-6)*stride+i);
+        drv.subVectors(D,C);
+        const span=D.distanceTo(A);
+        const run=min(span*(.21+.24*turn),95+31*turn);
+        C.copy(D).addScaledVector(drv.normalize(),-run);
+        C.x+=side*(8*turn+6*(1-turn)+10*press);
+        for(let j=0;j<finish;j++){
+          const f=clamp((j-5)/(finish-5));
+          const t=j<pin?fixed[j]:.028+.972*f;
+          const k=1-t;
+          const a3=k*k*k,b3=3*t*k*k,c3=3*t*t*k,d3=t*t*t;
+          q.copy(A).multiplyScalar(a3).addScaledVector(B,b3).addScaledVector(C,c3).addScaledVector(D,d3);
+          if(j<=5){
+            q.copy(A).addScaledVector(edge,3*t);
+            const cord=cords[j];
+            q.y+=r*cord;q.z+=c*cord;
+          }else{
+            const b=j*stride+i;
+            const ripple=(wave[b]+folded[b]*(1-.97*lift))*(1-lift*.54*ease((.45-r)/.89));
+            q.x+=side*ripple*r*t;
+            q.y+=ripple*r*(1-t);
+            q.z+=ripple*c;
+            q.lerp(tmp.fromBufferAttribute(attr,j*stride+i),ease((f-.71)/.29)*.15);
+            if(side>0&&press>0){
+              const shape=press*ease((r+.94)/.64);
+              const draw=ease((j-5)/12);
+              q.y+=27*shape*draw*(1-ease((j-15)/19));
+              q.z+=49*shape*draw*(1-ease((j-16)/18));
+              q.x+=3*shape*ease((j-17)/9)*(1-ease((j-26)/8));
+            }
+          }
+          attr.setXYZ(j*stride+i,q.x,q.y,q.z);
+        }
+      }
+      // Fair the transition along each strand, keeping both sewn
+      // boundaries intact. Never use last frame's deformed positions.
+      for(let i=0;i<=radial;i++){
+        for(let j=27;j<=42;j++)q.fromBufferAttribute(attr,j*stride+i).toArray(line,j*3);
+        for(let j=29;j<=40;j++){
+          const k=j*stride+i;
+          const a=.18*ease((j-28)/4)*(1-ease((j-36)/4));
+          q.fromArray(line,j*3).multiplyScalar(1-3*a)
+            .addScaledVector(tmp.fromArray(line,(j-2)*3),a*.5)
+            .addScaledVector(tmp.fromArray(line,(j-1)*3),a)
+            .addScaledVector(tmp.fromArray(line,(j+1)*3),a)
+            .addScaledVector(tmp.fromArray(line,(j+2)*3),a*.5);
+          attr.setXYZ(k,q.x,q.y,q.z);
+        }
+      }
+      for(let j=6;j<43;j++){
+        if(j>=24&&j<=26)continue;
+        A.set(0,0,0);
+        for(let i=0;i<radial;i+=3)A.add(q.fromBufferAttribute(attr,j*stride+i));
+        A.multiplyScalar(3/radial);
+        for(let i=0;i<=radial;i++){
+          const k=j*stride+i;
+          const {r}=axes[i],relax=ease((r+.81)/.87);
+          const amount=creases[k]*relax*(1-.67*lift*(1-ease((j-20)/16)));
+          q.fromBufferAttribute(attr,k);
+          q.addScaledVector(tmp.subVectors(q,A).normalize(),amount);
+          attr.setXYZ(k,q.x,q.y,q.z);
+        }
+      }
+      // Continuous clearance under the arm. Let the seam meet the
+      // panel exactly and release the fold again at the turned cuff.
+      const edge=x=>.5*(x+sqrt(x*x+212));
+      for(let j=6;j<44;j++){
+        const mixin=ease((j-5)/12)*(1-ease((j-41)/3));
+        for(let i=j*stride;i<(j+1)*stride;i++){
+          const x=attr.getX(i)+base.x,y=737-attr.getY(i),z=attr.getZ(i)+base.z;
+          let cap=seamLine(side,y,z);
+          if(side>0){
+            const d=146+79*ease((y-757)/160);
+            const waist=ease((y-835)/68);
+            cap=mix(cap,min(cap,900-19*ease((y-846)/65)-10*ease((y-914)/115)),waist);
+            const flank=934+2.48*(d-z)-waist*59;
+            cap=min(cap,flank);
+          }
+          const push=edge(-side*(x-cap));
+          attr.setX(i,x-base.x+side*mixin*push);
+        }
+      }
+      fitSide(attr);
+    };
+    const baseInk=ink.array.slice();
+    block.shade=normals=>{
+      for(let i=0;i<normals.count;i++){
+        const x=normals.getX(i),y=normals.getY(i),z=normals.getZ(i);
+        const key=max(0,-.42*x+.53*y+.735*z);
+        const satin=max(0,-.235*x+.534*y+.812*z);
+        const rim=max(0,.4*x+.8*y-.45*z);
+        const h=(.077*key**11+.119*satin**29+.223*rim**7)*baseInk[3*i];
+        const q=baseInk[3*i]*(.72+.36*key+.048*y+.05*rim);
+        ink.setXYZ(i,q+h*.75,q-.014+h,q-.016+.99*h);
+      }
+      ink.needsUpdate=true;
+    };
+    block.shape=shape;return block;
+  }
+
   function create({T,texture,look,parent,side}){
     const spec=cuts[look];
     if(!spec)return null;
@@ -887,6 +1278,7 @@ window.SakuraSleeves=(()=>{
           .88+.12*ease((d-spec.end+6)/28)];
       });
     }
+    const yoke=look==='rose'?setSleeve(T,rows[0],side,restA):null;
     const fore=new V(),inward=new V(),hinge=new V();
     const delta=new V(),ray=new V(),path=new V(),crossway=new V();
     const finish=new V(),bound=new V(),correct=new T.Quaternion();
@@ -986,7 +1378,7 @@ window.SakuraSleeves=(()=>{
             center.x+=(side<0?41:-99)*rest;
             center.z+=18*rest+(spec.join?24:spec.shoulder?17:10)*lift*rise*ease((spec.end-dist)/104);
           }
-          const yaw=-side*(spec.join?lift*(look==='rose'?.73:look==='solstice'?.564:.40)*ease((dist-cap-43)/(79-cap)):0);
+          const yaw=-side*(spec.join?lift*(look==='rose'?mix(.73,.078,ease((dir.x*side-.085)/.42)):look==='solstice'?.564:.40)*ease((dist-cap-43)/(79-cap)):0);
           const cc=cos(yaw),ss=sin(yaw);
           if(spec.join){
             const scye=1-ease((dist-cap-39)/164);
@@ -1109,6 +1501,7 @@ window.SakuraSleeves=(()=>{
             pos.setXYZ(i,p.x,p.y,p.z);
           }
         }
+        if(yoke)yoke.shape(obj,pos,dir,blend,live,length,delta);
         pos.needsUpdate=true;
         geometry.computeVertexNormals();
         const normal=geometry.attributes.normal;
@@ -1116,16 +1509,18 @@ window.SakuraSleeves=(()=>{
           n.fromBufferAttribute(normal,start).add(p.fromBufferAttribute(normal,start+radial)).normalize();
           normal.setXYZ(start,n.x,n.y,n.z);normal.setXYZ(start+radial,n.x,n.y,n.z);
         }
+        if(yoke&&obj===rows[0].obj)yoke.shade(normal);
         normal.needsUpdate=true;
       }
+      return yoke?.depth;
     }
     function dispose(){
-      rig.removeFromParent();silk.dispose();faille?.dispose();lace?.map.dispose();lace?.dispose();
+      rig.removeFromParent();yoke?.dispose();silk.dispose();faille?.dispose();lace?.map.dispose();lace?.dispose();
       for(const {geometry} of rows)geometry.dispose();
     }
     pose(null,null,0,false);
     return {rig,pose,dispose};
   }
   const elbowAllowance=look=>forecuts[look]?forecuts[look][4]*.91+4:42;
-  return {cuts,create,rear,body,waist,drape,turnCuff,elbowAllowance};
+  return {cuts,create,rear,body,waist,armholes,waistSide,drape,turnCuff,elbowAllowance};
 })();

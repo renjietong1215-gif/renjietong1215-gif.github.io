@@ -343,6 +343,7 @@ window.makePortrait=function(canvas,initialHair){
       }
       return [x-taper,y,z,...coords];
     };
+    if(name==='Tailored bodice rose')return sleeves.armholes(T,parent,name,strip,mat,surface);
     const loose=name.startsWith('Ringlets');
     const end=loose?75/84:1;
     surface(parent,name,detail,Math.round(detail*end),(u,v)=>strip(u,v*end,false),mat);
@@ -567,6 +568,21 @@ window.makePortrait=function(canvas,initialHair){
   function hairFibre(v,offset,phase){
     return [239+offset*.209+1.06*sin(8*v+phase),733+30*v+1.85*sin(v*8+phase)];
   }
+  // A UV guide down the centre and edges of a single curl. The parts
+  // exposed when the shoulder rises need the full length of the fibre.
+  const waveChart=[
+    [662,270,311],[688,253,305],[711,241,293],[729,211,275],
+    [759,185,235],[785,166,213],[812,168,205],[841,174,218],
+    [871,188,236],[901,215,262],[925,239,278],[951,252,279],
+    [977,245,287],[997,235,282],[1022,208,258],[1045,172,234],
+    [1075,131,182],[1106,113,152],[1134,104,123]
+  ];
+  function combWave(t,u,side){
+    const y=662+472*clamp(t);
+    const [,l,r]=sections(waveChart,y);
+    return [l+(r-l)*(side<0?u:1-u),y];
+  }
+
   const tails=[],falls=[];
   const left=[[409,373,493,-103,-40,-169],[437,308,519,-98,-18,-170],[499,295,612,-109,-21,-212],
     [544,170,612,-98,-10,-231],[579,136,612,-99,-9,-249],[626,111,602,-96,-30,-237],[688,77,491,-96,-33,-228],
@@ -661,9 +677,9 @@ window.makePortrait=function(canvas,initialHair){
   // same joint as the outer curl, so no opening appears during a turn.
   function returnLock(groom,sign,rows){
     const mix=(a,b,t)=>a+(b-a)*t;
-    const rgb=[],fibres=[],right=sign>0;
+    const rgb=[],fibres=[],right=sign>0,tea=outfit==='rose';
     const inner=surface(groom,'Inside of ringlet '+sign,38,88,(u,v)=>{
-      const y=483+v*816;
+      const y=483+v*(tea?427:816);
       const [,l,r,d]=sections(rows,min(y,1254));
       const w=right?u:1-u,near=right?l:r;
       // Roll out of the knot on a curve independent of the jagged seam
@@ -677,6 +693,16 @@ window.makePortrait=function(canvas,initialHair){
       const edge=right?1053:213-42*ease((y-714)/152);
       const cont=mix(outer,edge+24*sin(phase),ease((y-593)/168));
       const fan=w*(1-.997*ease((y-887)/386));
+      if(tea){
+        const lift=ease((y-512)/167),open=ease((y-642)/183);
+        const breadth=(right?153:193)*(.68+.32*open)*(1-.993*ease((y-665)/239));
+        const slide=(right?937:476)+sign*(8*sin(7.8*v+.4*w)+81*open-5);
+        const x=mix(right?855:472,slide+sign*(w-.42)*breadth,.35+.65*lift);
+        const z=d-205-37*w;
+        const dye=.87+.12*cos(6*w+2*v)+.093*sin(17*w-2*v);
+        rgb.push(dye,dye*.895,dye*.911);fibres.push(4*w,v);
+        return [x,y,z,220+52*w+21*cos(v*6.6),710+164*v];
+      }
       const x=rootX+(mid+(cont-mid)*fan+15*sin(phase)-rootX)*(.092+.908*spread);
       const z=d-73-84*ease((1-w)/.76)+14*sin(2*phase)+14*cos(15*w+phase*.54)
         +114*(1-spread)-126*ease((y-588)/128)*ease((w-.07)/.56);
@@ -692,12 +718,39 @@ window.makePortrait=function(canvas,initialHair){
 
     // Ribbons of varying radius carry the fall through the space behind
     // a raised sleeve. The curl is independent of the sleeve outline.
-    const count=8,stride=18,cols=count*stride-1,tones=[],thread=[];
+    const count=tea?11:8,stride=18,cols=count*stride-1,tones=[],thread=[];
     // Each lock has its own contour and taper. Skip the seam between
     // strips in the index buffer, keeping a single draw per tail.
     const lock=surface(groom,'Spiral locks '+sign,cols,74,(s0,v)=>{
       const sample=Math.round(s0*cols);
       const i=Math.floor(sample/stride),u=sample%stride/(stride-1);
+      if(tea){
+        const layer=i<4?0:i<7?1:2,number=[0,1,2,3,1.6,2.11,.42,1.25,2.7,.81,2.53][i];
+        const rootY=504+11*(i%5);
+        const curlY=mix(rootY,1538-29*layer-22*(i%4),v);
+        const k=(curlY-640)*.00161;
+        const angle=[1.1,4.71,3.42,1.64,.8,4.06,4.95,1.53,.79,1.12,4.25][i]+.69*sign;
+        const open=ease((curlY-rootY)/210),drop=ease((curlY-rootY)/312);
+        const hz=[7.8,9.35,9.62,8.72,10.44,8.1,11.44,10.12,11.81,13.27,12.86][i];
+        const spiral=hz*k+angle+.24*sin(6.8*k+angle);
+        const end=ease((v-.52)/.48);
+        const bulk=[26,14,2.8][layer]*(1+.34*cos(1.49*spiral+.2*i));
+        const width=.18+bulk*(.46+.54*open)*(.014+.986*(1-end));
+        const start=right?891:439,mid=right?941:420;
+        const bend=28+layer*6.4;
+        const sway=bend*sin(spiral)+9*cos(1.24*spiral+.55*number);
+        const center=mix(start,mid+sign*((number*38+4*layer)*(1-.64*end)+sway+76*ease((curlY-934)/291)),.13+.87*drop);
+        const a=2*u-1,s=sin(1.4*a),arc=cos(1.4*a);
+        const slope=sign*.38*(bend*hz*.00161*cos(spiral)+.24)*drop;
+        const x=center+width*s;
+        const z=-281+layer*53+7*number+17*cos(spiral)+8*open+width*(.71*arc+.17*s*sin(spiral));
+        const light=.52+.48*cos(spiral*1.74+1.2*a);
+        const gloss=.083*max(0,cos(spiral+.4*a))**7;
+        const shade=(.457+.153*layer+.27*arc+.129*light+.11*cos(6.9*a+spiral)+gloss)*(.92+.08*open);
+        tones.push(shade,shade*(.846+.113*light),shade*(.934+.09*light));
+        thread.push(a*.68+angle+.12*cos(spiral+.6*a),k);
+        return [x,curlY-slope*width*s,z,...combWave(.052+.86*v+.055*sin(5*v+angle),.067+.83*u,sign)];
+      }
       const layer=i<4?0:1,number=i%4;
       const angle=.43*number+.38*sign+.49*layer;
       const start=right?896:446,edge=right?879:472;
@@ -1060,7 +1113,7 @@ window.makePortrait=function(canvas,initialHair){
   // sleeve owns its vertices, the fronts and the lapels stay pinned.
   function dressArm(side,elbow,wrist=null,socket=null,blend=0,live=false,ledge=null,casing=null){
     if(!setIn)return;
-    setIn[+(side>0)].pose(socket,elbow,blend,live,wrist,ledge,casing);
+    const depth=setIn[+(side>0)].pose(socket,elbow,blend,live,wrist,ledge,casing);
     if(blend>0){
       // A forward swing guides the free ringlet toward the neckline.
       // Use only the distal curl. The bow itself stays under the fingers.
@@ -1077,6 +1130,7 @@ window.makePortrait=function(canvas,initialHair){
         pos.needsUpdate=true;
       }
     }
+    return depth;
   }
 
   function wear(id,image,details){

@@ -653,7 +653,7 @@ window.makeHands=S=>{
     const mount=joint(table,side<0?'Right arm':'Left arm');
     const palm=joint(mount,'Carpus');
     const mirror=joint(palm,'Palm chirality');mirror.scale.x=-side;
-    const cross=new T.Matrix4();
+    const cross=new T.Matrix4(),blockM=new T.Matrix4(),backToArm=new T.Matrix4(),shiftAxis=P(),draft=P();
     const shoulder=joint(mount,'Shoulder'),hinge=joint(mount,'Elbow'),carpal=joint(mount,'Wrist');
     const limbRows=59,span=64;
     const bendNormal=new Float32Array((span+1)*(limbRows+1)*3);
@@ -805,7 +805,7 @@ window.makeHands=S=>{
       const boundary=pageContact?1392:1314;
       const show=-B.y<=boundary;
       const wrist=P(...local(carpal,0,0,0,S.frame));
-      if(!long||!show)S.dressArm(side,elbowLocal,wrist,socket,
+      const hidden=(!long||!show)&&S.dressArm(side,elbowLocal,wrist,socket,
         1-smooth(boundary,boundary+(pageContact?202:187),-B.y),show,ledgeContact?ledgeLocal:null);
       limbMesh.visible=cuff.visible=show;
       if(!show)return;
@@ -853,7 +853,14 @@ window.makeHands=S=>{
       const puff=!!fitted?.join;
       const clearance=side<0?1:max(smooth(143,351,elbowLocal.z-socket.z),1-smooth(29,88,socket.z));
       const lengthen=.735+(.045+.119*clearance)*smooth(2.06,2.62,angle);
-      const endArm=puff?lengthen:under+(fitted?.bell?.136:fitted?.shoulder?.072:.18);
+      // The concealed end of the upper arm stays under the moving
+      // facing. Measure to the deepest point of the tilted opening.
+      const round=hidden?56/502:.146;
+      const endArm=puff?(hidden?min(lengthen,(hidden+53)/502):lengthen):under+(fitted?.bell?.136:fitted?.shoulder?.072:.18);
+      if(hidden){
+        blockM.copy(S.frame.matrixWorld).invert().multiply(table.matrixWorld);
+        shiftAxis.set(1,0,0).transformDirection(backToArm.copy(blockM).invert());
+      }
       const stop=(502*(endArm-.017)-entry)/(502-entry);
       if(!long){
         curve.v3.copy(E).addScaledVector(dir,-entry);
@@ -894,7 +901,7 @@ window.makeHands=S=>{
         const shape=mix(scale,.981,smooth(.033,.65,u))*(long?1-.26*smooth(33,71,t*len):1);
         const radius=section(u,1)*shape,thickness=section(u,2)*shape;
         const mass=smooth(.02,.58,intoUpper);
-        const close=long?1:puff?sqrt(1-clamp((intoUpper-endArm+.146)/.147)**2):1-smooth(under-.016,endArm,intoUpper);
+        const close=long?1:puff?sqrt(1-clamp((intoUpper-endArm+round)/(round+.001))**2):1-smooth(under-.016,endArm,intoUpper);
         const r=close*mix(radius*cos(cap),54.4,mass);
         const h=close*mix(thickness*cos(cap),52.1,mass);
         const ulna=sin(PI*u)*(.42+u);
@@ -943,6 +950,10 @@ window.makeHands=S=>{
           if(j&&pageContact){
             pressPage(vec);
             if(long)vec.addScaledVector(paperNormal,3.36*smooth(32,47,j));
+          }
+          if(hidden&&j>rim){
+            draft.copy(vec).applyMatrix4(blockM);
+            vec.addScaledVector(shiftAxis,window.SakuraSleeves.waistSide(draft.x,-draft.y,draft.z)*smooth(rim,fold,j));
           }
           const at=j*(span+1)+i;
           vertices.setXYZ(at,vec.x,vec.y,vec.z);
